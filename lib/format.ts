@@ -44,3 +44,7 @@ export function formatGameTime(date: string) {
 export function hebrewDate(d = new Date()) {
   return new Intl.DateTimeFormat("he-IL", { timeZone: TZ, weekday: "long", day: "numeric", month: "long" }).format(d);
 }
+
+const HE_MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"];
+/** "202610" → "אוקטובר 2026" (חודש דיווח בנתוני גמל-נט) */
+export const periodLabel = (p: string) => (p ? `${HE_MONTHS[Number(p.slice(4, 6)) - 1]} ${p.slice(0, 4)}` : "");
