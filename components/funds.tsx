@@ -6,9 +6,14 @@ import { periodLabel } from "@/lib/format";
 import { validateFunds } from "@/lib/funds-validate";
 
 /**
- * קרנות ותשואות — חיפוש קרן השתלמות (חברה → מסלול), סיכום תשואות, ודירוג המסלול מול מסלולים דומים (עד 10 ברשימה).
+ * חיפוש מסלול חיסכון (חברה → מסלול), סיכום תשואות, ודירוג המסלול מול מסלולים דומים (עד 10 ברשימה).
+ * משמש את "קרנות ותשואות" (קרנות השתלמות) ואת "פנסיה" (קרנות פנסיה וביטוח מנהלים).
  * הבחירה נשמרת בכתובת (?fund=) כדי שאפשר יהיה לחזור אליה או לשתף.
  */
+
+/** כיתובים לפי המוצר */
+export type Labels = { search: string; placeholder: string; noun: string; idLabel: string; segmentsLabel?: string };
+const GEMEL_LABELS: Labels = { search: "חיפוש קרן השתלמות", placeholder: "שם חברה, קרן או מסלול — למשל: מגדל מניות", noun: "מסלולי קרנות השתלמות", idLabel: "מס׳ קופה" };
 
 type Metric = "ytd" | "y1" | "y3" | "y5";
 const METRICS: { key: Metric; label: string; long: string }[] = [
@@ -50,7 +55,7 @@ function TrackRow({ f, onPick, active }: { f: Fund; onPick: (f: Fund) => void; a
       >
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[15px] font-bold text-ink">{f.company} · {f.track}</span>
-          <span className="block truncate text-[12px] text-muted">{f.group}{f.open ? "" : ` · ${f.population}`} · {fmtAssets(f.assets)}</span>
+          <span className="block truncate text-[12px] text-muted">{f.segment ? `${f.segment} · ` : ""}{f.group}{f.open ? "" : ` · ${f.population}`} · {fmtAssets(f.assets)}</span>
         </span>
         <span className="shrink-0 text-left">
           <span dir="ltr" className={`tabular block text-[15px] font-extrabold ${tone(f.ytd)}`}>{fmtPct(f.ytd)}</span>
@@ -61,10 +66,17 @@ function TrackRow({ f, onPick, active }: { f: Fund; onPick: (f: Fund) => void; a
   );
 }
 
-function Picker({ funds, leading, sel, onPick }: { funds: Fund[]; leading: string[]; sel: Fund | null; onPick: (f: Fund) => void }) {
+function Picker({ funds, leading, sel, onPick, labels }: { funds: Fund[]; leading: string[]; sel: Fund | null; onPick: (f: Fund) => void; labels: Labels }) {
   const [q, setQ] = useState("");
   const [company, setCompany] = useState<string | null>(sel?.company ?? null);
-  useEffect(() => { if (sel) setCompany(sel.company); }, [sel]);
+  // סוגי מוצר (פנסיה מקיפה/כללית, תקופות פוליסה) — מהנפוץ לנדיר
+  const segments = useMemo(() => {
+    const c = new Map<string, number>();
+    for (const f of funds) if (f.segment) c.set(f.segment, (c.get(f.segment) ?? 0) + 1);
+    return [...c].sort((a, b) => b[1] - a[1]).map(([k]) => k);
+  }, [funds]);
+  const [segment, setSegment] = useState<string>(sel?.segment || segments[0] || "");
+  useEffect(() => { if (sel) { setCompany(sel.company); if (sel.segment) setSegment(sel.segment); } }, [sel]);
 
   const term = q.trim();
   const results = useMemo(() => {
@@ -72,19 +84,31 @@ function Picker({ funds, leading, sel, onPick }: { funds: Fund[]; leading: strin
     const words = term.split(/\s+/);
     return funds.filter((f) => words.every((w) => `${f.name} ${f.company} ${f.group}`.includes(w))).slice(0, 12);
   }, [funds, term]);
-  const tracks = useMemo(() => (company ? funds.filter((f) => f.company === company) : []), [funds, company]);
+  const tracks = useMemo(() => (company ? funds.filter((f) => f.company === company && (!segment || f.segment === segment)) : []), [funds, company, segment]);
   const list = term.length >= 2 ? results : tracks;
 
   return (
     <Card className="p-3">
-      <label htmlFor="fund-q" className="mb-1.5 block text-[13px] font-bold text-navy">חיפוש קרן השתלמות</label>
+      {segments.length > 1 && (
+        <div className="mb-3">
+          <p className="mb-1.5 text-[12px] font-semibold text-muted">{labels.segmentsLabel ?? "סוג"}</p>
+          <div role="tablist" className="flex gap-1 overflow-x-auto rounded-xl bg-royal/[0.06] p-1">
+            {segments.map((sg) => (
+              <button key={sg} role="tab" type="button" aria-selected={segment === sg} onClick={() => setSegment(sg)} className={`flex-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-bold transition-colors ${segment === sg ? "bg-white text-navy shadow-sm" : "text-royal"}`}>
+                {sg}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <label htmlFor="fund-q" className="mb-1.5 block text-[13px] font-bold text-navy">{labels.search}</label>
       <div className="relative">
         <svg viewBox="0 0 24 24" className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-royal/60" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <input
           id="fund-q"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="שם חברה, קרן או מסלול — למשל: מגדל מניות"
+          placeholder={labels.placeholder}
           autoComplete="off"
           enterKeyHint="search"
           className="w-full rounded-xl border border-line bg-night/60 py-2.5 pe-3 ps-10 text-[16px] outline-none focus:border-royal focus:bg-white"
@@ -109,7 +133,7 @@ function Picker({ funds, leading, sel, onPick }: { funds: Fund[]; leading: strin
       {(term.length >= 2 || company) && (
         <div className="mt-3 border-t border-line pt-2">
           <p className="px-1 pb-1 text-[12px] font-semibold text-muted">
-            {term.length >= 2 ? (results.length ? `${results.length} מסלולים נמצאו` : `לא נמצאו מסלולים עבור „${term}“`) : `המסלולים של ${company} · בחרו מסלול`}
+            {term.length >= 2 ? (results.length ? `${results.length} מסלולים נמצאו` : `לא נמצאו מסלולים עבור „${term}“`) : `המסלולים של ${company}${segment ? ` · ${segment}` : ""} · בחרו מסלול`}
           </p>
           <ul className="max-h-[340px] overflow-y-auto overscroll-contain">
             {list.map((f) => <TrackRow key={f.id} f={f} onPick={(x) => { onPick(x); setQ(""); }} active={sel?.id === f.id} />)}
@@ -129,7 +153,7 @@ function Summary({ f, rank, n }: { f: Fund; rank: number; n: number }) {
       <div className="maccabi-stripes absolute inset-0 -z-10 opacity-60" />
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[13px] font-semibold text-white/75">{f.company} · {f.group}</p>
+          <p className="text-[13px] font-semibold text-white/75">{f.company} · {f.segment ? `${f.segment} · ` : ""}{f.group}</p>
           <h2 className="text-[22px] font-black leading-tight">{f.track}</h2>
         </div>
         {n > 1 && (
@@ -211,7 +235,7 @@ function Ranking({ f, peers, metric, setMetric, onPick }: { f: Fund; peers: Fund
         <div className="mt-3 flex items-center gap-3 rounded-xl bg-night px-3 py-2.5">
           <div className="min-w-0 flex-1">
             <p className="text-[14px] font-bold text-ink">
-              מקום <span className="tabular text-[18px] font-black text-navy">{rank}</span> מתוך <span className="tabular">{sorted.length}</span> מסלולי {f.group}
+              מקום <span className="tabular text-[18px] font-black text-navy">{rank}</span> מתוך <span className="tabular">{sorted.length}</span> מסלולי {f.group}{f.segment ? ` · ${f.segment}` : ""}
             </p>
             <p className="text-[12px] text-muted">לפי תשואה {m.long} · ממוצע הקבוצה <span dir="ltr" className="tabular font-bold">{fmtPct(avg)}</span></p>
           </div>
@@ -290,10 +314,11 @@ function Chart({ f, peers, months }: { f: Fund; peers: Fund[]; months: string[] 
 
 /* ---------------- פרטי הקופה ---------------- */
 
-function Details({ f }: { f: Fund }) {
+function Details({ f, idLabel }: { f: Fund; idLabel: string }) {
   const bars: [string, number | null][] = [["חשיפה למניות", f.stocks], ["חשיפה לחו״ל", f.foreign], ["חשיפה למט״ח", f.fx], ["נכסים סחירים ונזילים", f.liquid]];
   const facts: [string, string][] = [
     ["דמי ניהול מצבירה", f.fee != null ? `${f.fee.toFixed(2)}%` : "—"],
+    ...(f.depositFee != null ? [["דמי ניהול מהפקדה", `${f.depositFee.toFixed(2)}%`] as [string, string]] : []),
     ["היקף נכסים", fmtAssets(f.assets)],
     ["שארפ", f.sharpe != null ? String(f.sharpe) : "—"],
     ["סטיית תקן", f.sd != null ? `${f.sd}%` : "—"],
@@ -318,14 +343,14 @@ function Details({ f }: { f: Fund }) {
           </div>
         ))}
       </div>
-      <p className="mt-3 px-1 text-[11.5px] text-faint">{f.name} · מס׳ קופה {f.id}</p>
+      <p className="mt-3 px-1 text-[11.5px] text-faint">{f.name} · {idLabel} {f.id}</p>
     </Card>
   );
 }
 
 /* ---------------- הדף ---------------- */
 
-export function FundsExplorer({ data: raw, leading }: { data: FundsData; leading: string[] }) {
+export function FundsExplorer({ data: raw, leading, labels = GEMEL_LABELS, query = "" }: { data: FundsData; leading?: string[]; labels?: Labels; query?: string }) {
   // אימות שני — בדפדפן, לפני ההצגה
   const data = useMemo<FundsData>(() => validateFunds(raw).data ?? { ...raw, funds: [], ok: false }, [raw]);
   const [selId, setSelId] = useState<number | null>(null);
@@ -340,45 +365,46 @@ export function FundsExplorer({ data: raw, leading }: { data: FundsData; leading
   const sel = data.funds.find((f) => f.id === selId) ?? null;
   const pick = (f: Fund) => {
     setSelId(f.id);
-    try { history.replaceState(null, "", `?fund=${f.id}`); } catch { /* ignore */ }
+    try { history.replaceState(null, "", `?${query ? `${query}&` : ""}fund=${f.id}`); } catch { /* ignore */ }
     requestAnimationFrame(() => document.getElementById("fund-summary")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
-  const peers = useMemo(() => (sel ? data.funds.filter((p) => p.group === sel.group && (p.open || p.id === sel.id)) : []), [data.funds, sel]);
+  // מסלולים דומים: אותה קבוצה ואותו סוג מוצר, פתוחים לציבור (והמסלול שנבחר עצמו)
+  const peers = useMemo(() => (sel ? data.funds.filter((p) => p.group === sel.group && p.segment === sel.segment && (p.open || p.id === sel.id)) : []), [data.funds, sel]);
   const rankOf = (m: Metric) => {
     const s = peers.filter((p) => p[m] != null).sort((a, b) => b[m]! - a[m]!);
     return { rank: s.findIndex((p) => p.id === sel?.id) + 1, n: s.length };
   };
   const r = rankOf(metric);
 
-  if (!data.ok) return <Card className="p-5 text-center text-[14px] text-muted">נתוני הקרנות אינם זמינים כרגע. נסו שוב מאוחר יותר.</Card>;
+  if (!data.ok) return <Card className="p-5 text-center text-[14px] text-muted">הנתונים אינם זמינים כרגע. נסו שוב מאוחר יותר.</Card>;
 
   return (
     <div>
-      <Picker funds={data.funds} leading={leading} sel={sel} onPick={pick} />
+      <Picker funds={data.funds} leading={data.leading ?? leading ?? []} sel={sel} onPick={pick} labels={labels} />
 
       {sel ? (
         <div id="fund-summary" className="scroll-mt-4">
           <Title sub={`נכון ל${periodLabel(data.period)}`}>סיכום תשואות</Title>
           <Summary f={sel} rank={r.rank} n={r.n} />
 
-          <Title sub={`${r.n} מסלולי ${sel.group} · עד 10 המובילים`}>דירוג מול מסלולים דומים</Title>
+          <Title sub={`${r.n} מסלולי ${sel.group}${sel.segment ? ` · ${sel.segment}` : ""} · עד 10 המובילים`}>דירוג מול מסלולים דומים</Title>
           <Ranking f={sel} peers={peers} metric={metric} setMetric={setMetric} onPick={pick} />
 
           <Title sub="תשואה מצטברת מול ממוצע הקבוצה">12 החודשים האחרונים</Title>
           <Chart f={sel} peers={peers} months={data.months} />
 
           <Title>פרטי המסלול</Title>
-          <Details f={sel} />
+          <Details f={sel} idLabel={labels.idLabel} />
         </div>
       ) : (
         <Card className="mt-4 p-5 text-center">
           <p className="text-[15px] font-bold text-navy">בחרו חברה ומסלול כדי לראות את התשואות והדירוג</p>
-          <p className="mt-1 text-[13px] text-muted">{data.funds.filter((f) => f.open).length} מסלולי קרנות השתלמות פתוחים לציבור · נכון ל{periodLabel(data.period)}</p>
+          <p className="mt-1 text-[13px] text-muted">{data.funds.filter((f) => f.open).length} {labels.noun} פתוחים לציבור · נכון ל{periodLabel(data.period)}</p>
         </Card>
       )}
 
       <p className="mb-6 mt-5 text-[11.5px] leading-relaxed text-muted">
-        מקור: גמל-נט, משרד האוצר (data.gov.il), נכון ל{periodLabel(data.period)}
+        מקור: {data.source ?? "גמל-נט"}, משרד האוצר – רשות שוק ההון (data.gov.il), נכון ל{periodLabel(data.period)}
         {data.checkedAt && <> · נבדק <span className="tabular">{new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(data.checkedAt))}</span></>}.
         {" "}תשואות נומינליות ברוטו (לפני דמי ניהול), כפי שהגופים המנהלים מדווחים למשרד האוצר. תשואת 12 חודשים מחושבת משרשור התשואות החודשיות, ומוצגת רק במסלולים שבהם שרשור החודשים מתחילת השנה תואם את התשואה הרשמית. תשואת עבר אינה מבטיחה תשואה בעתיד ואין במידע המלצה.
       </p>

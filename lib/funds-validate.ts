@@ -29,8 +29,9 @@ const RANGE: Partial<Record<keyof Fund, [number, number]>> = {
   liquid: [0, 100],
 };
 
-/** מינימום מסלולים בחודש מלא (בפועל ~245) */
-export const MIN_FUNDS = 200;
+/** מינימום מסלולים בחודש מלא — קרנות השתלמות ~245, פנסיה ~293, ביטוח מנהלים ~201 */
+export const MIN_BY_KIND = { gemel: 200, pension: 230, insurance: 160 } as const;
+export const MIN_FUNDS = MIN_BY_KIND.gemel;
 /** סטייה מותרת בהצלבת מתחילת השנה (נקודות אחוז) — עיגול התשואות החודשיות לשתי ספרות */
 export const YTD_TOLERANCE = 0.15;
 
@@ -74,7 +75,8 @@ export function validateFunds(d: unknown): FundsCheck {
   const issues: string[] = [];
   if (!/^\d{6}$/.test(x.period ?? "")) issues.push("חודש דיווח לא תקין");
   if (x.months.length !== 12 || x.months[11] !== x.period) issues.push("רשימת החודשים לא תקינה");
-  if (x.funds.length < MIN_FUNDS) issues.push(`רק ${x.funds.length} מסלולים`);
+  const min = MIN_BY_KIND[(x.kind ?? "gemel") as keyof typeof MIN_BY_KIND] ?? MIN_FUNDS;
+  if (x.funds.length < min) issues.push(`רק ${x.funds.length} מסלולים`);
   // חודש שלא נטען בכלל — לאף מסלול אין בו תשואה
   const missing = x.months.filter((_, i) => !x.funds.some((f) => fin(f.series?.[i])));
   if (missing.length) issues.push(`חסרים נתונים לחודשים ${missing.join(", ")}`);
