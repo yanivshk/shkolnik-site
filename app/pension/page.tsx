@@ -6,7 +6,7 @@ import { getSavings, type FundsData, type Kind } from "@/lib/funds";
 import { validateFunds } from "@/lib/funds-validate";
 
 export const metadata: Metadata = {
-  title: "פנסיה",
+  title: "פנסיה - ביטוח מנהלים",
   description: "קרנות פנסיה וביטוח מנהלים: תשואות כל החברות והמסלולים, ודירוג מול מסלולים דומים — לפי נתוני פנסיה-נט וביטוח-נט של משרד האוצר.",
   alternates: { canonical: "/pension" },
 };
@@ -27,7 +27,7 @@ export default async function Page() {
   const [pension, insurance] = await Promise.all([load("pension"), load("insurance")]);
   const period = pension.period || insurance.period;
   return (
-    <SubPage title="פנסיה" subtitle={`קרנות פנסיה וביטוח מנהלים · תשואות ודירוג${period ? ` · ${periodLabel(period)}` : ""}`} compact>
+    <SubPage title="פנסיה - ביטוח מנהלים" subtitle={`קרנות פנסיה וביטוח מנהלים · תשואות ודירוג${period ? ` · ${periodLabel(period)}` : ""}`} compact>
       <PensionExplorer pension={pension} insurance={insurance} />
     </SubPage>
   );
