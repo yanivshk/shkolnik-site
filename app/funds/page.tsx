@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { SubPage } from "@/components/subpage";
 import { FundsExplorer } from "@/components/funds";
 import { periodLabel } from "@/lib/format";
-import { getFunds, LEADING } from "@/lib/funds";
+import { getFunds, LEADING, type FundsData } from "@/lib/funds";
+import { validateFunds } from "@/lib/funds-validate";
 
 export const metadata: Metadata = {
   title: "קרנות ותשואות",
@@ -10,11 +11,19 @@ export const metadata: Metadata = {
   alternates: { canonical: "/funds" },
 };
 
-// הנתונים מתעדכנים פעם בחודש — רענון כל 6 שעות מספיק
+// הנתונים מתעדכנים פעם בחודש — בדיקה כל 6 שעות מספיקה
 export const revalidate = 21600;
 
 export default async function Page() {
-  const data = await getFunds();
+  // אימות ראשון — בשרת, לפני שהדף נשמר
+  const check = validateFunds(await getFunds());
+  if (check.issues.length) console.warn(`[funds] ${check.ok ? "הערות" : "נדחה"}: ${check.issues.join("; ")}`);
+  let data: FundsData;
+  if (check.ok && check.data) data = check.data;
+  else if (process.env.NEXT_PHASE === "phase-production-build") data = { period: "", months: [], funds: [], ok: false };
+  // ברענון: שגיאה כאן משאירה את הגרסה התקינה האחרונה של הדף (לא מחליפים נתונים טובים בשגיאה)
+  else throw new Error(`[funds] הנתונים לא עברו אימות: ${check.issues.join("; ")}`);
+
   return (
     <SubPage title="קרנות ותשואות" subtitle={`קרנות השתלמות · תשואות ודירוג מול מסלולים דומים${data.period ? ` · ${periodLabel(data.period)}` : ""}`} compact>
       <FundsExplorer data={data} leading={LEADING} />

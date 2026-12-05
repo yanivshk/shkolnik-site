@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Fund, FundsData } from "@/lib/funds";
 import { periodLabel } from "@/lib/format";
+import { validateFunds } from "@/lib/funds-validate";
 
 /**
  * קרנות ותשואות — חיפוש קרן השתלמות (חברה → מסלול), סיכום תשואות, ודירוג המסלול מול מסלולים דומים (עד 10 ברשימה).
@@ -324,7 +325,9 @@ function Details({ f }: { f: Fund }) {
 
 /* ---------------- הדף ---------------- */
 
-export function FundsExplorer({ data, leading }: { data: FundsData; leading: string[] }) {
+export function FundsExplorer({ data: raw, leading }: { data: FundsData; leading: string[] }) {
+  // אימות שני — בדפדפן, לפני ההצגה
+  const data = useMemo<FundsData>(() => validateFunds(raw).data ?? { ...raw, funds: [], ok: false }, [raw]);
   const [selId, setSelId] = useState<number | null>(null);
   const [metric, setMetric] = useState<Metric>("y3");
 
@@ -375,7 +378,9 @@ export function FundsExplorer({ data, leading }: { data: FundsData; leading: str
       )}
 
       <p className="mb-6 mt-5 text-[11.5px] leading-relaxed text-muted">
-        מקור: גמל-נט, משרד האוצר (data.gov.il), נכון ל{periodLabel(data.period)}. תשואות ברוטו לפני דמי ניהול, כפי שמדווחות על ידי הגופים המנהלים. תשואת 12 חודשים מחושבת משרשור התשואות החודשיות. תשואת עבר אינה מבטיחה תשואה בעתיד ואין במידע המלצה.
+        מקור: גמל-נט, משרד האוצר (data.gov.il), נכון ל{periodLabel(data.period)}
+        {data.checkedAt && <> · נבדק <span className="tabular">{new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(data.checkedAt))}</span></>}.
+        {" "}תשואות נומינליות ברוטו (לפני דמי ניהול), כפי שהגופים המנהלים מדווחים למשרד האוצר. תשואת 12 חודשים מחושבת משרשור התשואות החודשיות, ומוצגת רק במסלולים שבהם שרשור החודשים מתחילת השנה תואם את התשואה הרשמית. תשואת עבר אינה מבטיחה תשואה בעתיד ואין במידע המלצה.
       </p>
     </div>
   );
