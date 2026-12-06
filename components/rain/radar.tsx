@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
 import { decodeFrame, FRAME_MINUTES, motionVector, RADAR_BOUNDS, RADAR_SIZE, RAIN_SCALE, rainWindow, sampleAt, shiftedBounds, type Motion } from "@/lib/rain-motion";
-import { RAIN_PLACES, type RainPlace } from "@/lib/rain-places";
+import { DEFAULT_RAIN_PLACE, RAIN_PLACES, type RainPlace } from "@/lib/rain-places";
 import { useLeafletMap } from "./leaflet-map";
 import { Card, PlacePicker, Title, fmtMm, hm, rainColor } from "./ui";
 
@@ -36,7 +36,7 @@ export function RadarTab({ active }: { active: boolean }) {
   const [motion, setMotion] = useState<Motion | null | undefined>(undefined); // undefined = מחשב
   const [idx, setIdx] = useState(-1);
   const [playing, setPlaying] = useState(false);
-  const [place, setPlace] = useState<RainPlace>(RAIN_PLACES[0]);
+  const [place, setPlace] = useState<RainPlace>(DEFAULT_RAIN_PLACE);
   const [fetchedAt, setFetchedAt] = useState<number>(0);
   const [now, setNow] = useState(() => Date.now());
   const userPicked = useRef(false);

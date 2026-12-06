@@ -2,6 +2,12 @@
 export type RainPlace = { name: string; lat: number; lon: number };
 
 export const RAIN_PLACES: RainPlace[] = [
+  // ראשונות ברשימה
+  { name: "נס ציונה", lat: 31.9293, lon: 34.7987 },
+  { name: "לוד", lat: 31.951, lon: 34.8881 },
+  { name: "חולון", lat: 32.0158, lon: 34.7793 },
+  { name: "נירית", lat: 32.1466, lon: 34.9844 },
+  // ושאר הערים
   { name: "תל אביב", lat: 32.0853, lon: 34.7818 },
   { name: "ירושלים", lat: 31.7683, lon: 35.2137 },
   { name: "חיפה", lat: 32.794, lon: 34.9896 },
@@ -14,7 +20,6 @@ export const RAIN_PLACES: RainPlace[] = [
   { name: "הרצליה", lat: 32.1663, lon: 34.8254 },
   { name: "רעננה", lat: 32.1836, lon: 34.8739 },
   { name: "כפר סבא", lat: 32.175, lon: 34.9069 },
-  { name: "לוד", lat: 31.951, lon: 34.8881 },
   { name: "מודיעין", lat: 31.898, lon: 35.0104 },
   { name: "נהריה", lat: 33.0059, lon: 35.0941 },
   { name: "עפולה", lat: 32.6078, lon: 35.2897 },
@@ -31,3 +36,6 @@ export function km(a: { lat: number; lon: number }, b: { lat: number; lon: numbe
   const h = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lon - a.lon) * r) / 2) ** 2;
   return 12742 * Math.asin(Math.sqrt(h));
 }
+
+/** מיקום ברירת המחדל בדף */
+export const DEFAULT_RAIN_PLACE = RAIN_PLACES.find((p) => p.name === "תל אביב")!;
