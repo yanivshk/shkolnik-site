@@ -84,3 +84,22 @@ test("הזזת גבולות התמונה: 10 פיקסלים מזרחה ≈ 6 ק�
   assert.ok(Math.abs(km - 10 * KM_PER_PX) < 0.05, `${km}`);
   assert.ok(n1 > s1 && e1 > w1);
 });
+
+test("חלון גשם: יגיע בעוד 15 דק׳ ויחלוף בעוד 35", async () => {
+  const { rainWindow } = await import("../lib/rain-motion.ts");
+  // +5 +10 +15 +20 +25 +30 +35 ...
+  assert.deepEqual(rainWindow(0, [0, 0, 2, 4, 1.2, 0.2, 0, 0, 0, 0, 0, 0]), { state: "coming", startsIn: 15, endsIn: 35, peak: 4 });
+});
+
+test("חלון גשם: יורד עכשיו ויחלוף בעוד 10 דק׳ / לא יחלוף בשעה הקרובה", async () => {
+  const { rainWindow } = await import("../lib/rain-motion.ts");
+  assert.deepEqual(rainWindow(6, [2, 0, 0, 0]), { state: "raining", endsIn: 10, peak: 6 });
+  assert.deepEqual(rainWindow(1.2, [2, 4, 9, 4]), { state: "raining", endsIn: null, peak: 9 });
+});
+
+test("חלון גשם: יגיע ולא יחלוף בשעה הקרובה / יבש", async () => {
+  const { rainWindow } = await import("../lib/rain-motion.ts");
+  assert.deepEqual(rainWindow(0, [0, 0, 0, 0.7, 2, 6]), { state: "coming", startsIn: 20, endsIn: null, peak: 6 });
+  assert.deepEqual(rainWindow(0, [0, 0, 0]), { state: "dry" });
+  assert.deepEqual(rainWindow(0.05, [0.05, 0]), { state: "dry" }); // מתחת לסף — לא גשם
+});
