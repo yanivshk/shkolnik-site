@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
-import { decodeFrame, FRAME_MINUTES, motionVector, RADAR_BOUNDS, RADAR_SIZE, RAIN_SCALE, sampleAt, shiftedBounds, type Motion } from "@/lib/rain-motion";
+import { decodeFrame, FRAME_MINUTES, motionVector, RADAR_BOUNDS, RADAR_SIZE, RAIN_SCALE, rainWindow, sampleAt, shiftedBounds, type Motion } from "@/lib/rain-motion";
 import { RAIN_PLACES, type RainPlace } from "@/lib/rain-places";
 import { useLeafletMap } from "./leaflet-map";
 import { Card, PlacePicker, Title, fmtMm, hm, rainColor } from "./ui";
@@ -214,25 +214,27 @@ export function RadarTab({ active }: { active: boolean }) {
 
 function MyRain({ place, setPlace, steps, series, nowIdx, motion }: { place: RainPlace; setPlace: (p: RainPlace) => void; steps: Step[]; series: (number | null)[]; nowIdx: number; motion: Motion | null | undefined }) {
   const nowV = series[nowIdx] ?? null;
-  const fc = series.slice(nowIdx + 1);
-  const firstRain = fc.findIndex((v) => (v ?? 0) >= 0.1);
-  const stop = fc.findIndex((v) => (v ?? 0) < 0.1);
-  const peak = Math.max(0, ...series.filter((v): v is number => v != null).slice(nowIdx));
+  // מתי הגשם יגיע ומתי יחלוף — תנועה ליניארית של ענני הגשם בשעה הקרובה
+  const w = nowV == null ? null : rainWindow(nowV, motion ? series.slice(nowIdx + 1).map((v) => v ?? 0) : []);
+  const at = (min: number) => steps[nowIdx + min / FRAME_MINUTES]?.label;
   let head: string, sub: string, tone: "rain" | "soon" | "dry" | "wait";
-  if (nowV == null) { head = "טוען…"; sub = ""; tone = "wait"; }
-  else if (nowV >= 0.1) {
+  if (!w) { head = "טוען…"; sub = ""; tone = "wait"; }
+  else if (w.state === "raining") {
     head = `יורד גשם עכשיו ב${place.name}`;
-    sub = `כ-${fmtMm(nowV)} מ״מ/שעה${motion && stop > 0 ? ` · צפוי להיחלש בעוד כ-${(stop + 1) * FRAME_MINUTES} דק׳` : motion && stop === -1 ? " · צפוי להימשך בשעה הקרובה" : ""}`;
+    sub = `כ-${fmtMm(nowV!)} מ״מ/שעה · ${!motion ? (motion === undefined ? "מחשב מתי יחלוף…" : "אין תחזית לשעה הקרובה") : w.endsIn != null ? `צפוי לחלוף בעוד כ-${w.endsIn} דק׳ (${at(w.endsIn)})` : "צפוי להימשך גם בשעה הקרובה"}`;
     tone = "rain";
-  } else if (motion && firstRain >= 0) {
-    head = `גשם צפוי ב${place.name} בעוד כ-${(firstRain + 1) * FRAME_MINUTES} דק׳`;
-    sub = `עד ${fmtMm(peak)} מ״מ/שעה, לפי תנועת העננים`;
+  } else if (w.state === "coming") {
+    head = `גשם צפוי ב${place.name} בעוד כ-${w.startsIn} דק׳`;
+    sub = `בסביבות ${at(w.startsIn)}, עד ${fmtMm(w.peak)} מ״מ/שעה · ${w.endsIn != null ? `צפוי לחלוף בעוד כ-${w.endsIn} דק׳ (${at(w.endsIn)})` : "ולא צפוי לחלוף בשעה הקרובה"}`;
     tone = "soon";
   } else {
     head = `אין גשם עכשיו ב${place.name}`;
     sub = motion ? "ולא צפוי גשם בשעה הקרובה לפי תנועת העננים" : motion === undefined ? "מחשב את התחזית לשעה הקרובה…" : "אין מספיק גשם חזק לחישוב תנועה — אין תחזית לשעה הקרובה";
     tone = motion === undefined ? "wait" : "dry";
   }
+  // סימון על הגרף: הצעד שבו הגשם מגיע והצעד שבו חולף
+  const arriveIdx = w?.state === "coming" ? nowIdx + w.startsIn / FRAME_MINUTES : -1;
+  const passIdx = w && w.state !== "dry" && w.endsIn != null ? nowIdx + w.endsIn / FRAME_MINUTES : -1;
   const max = Math.max(1, ...series.map((v) => v ?? 0));
 
   return (
@@ -257,12 +259,19 @@ function MyRain({ place, setPlace, steps, series, nowIdx, motion }: { place: Rai
       {/* עוצמת הגשם בנקודה לאורך הזמן */}
       {steps.length > 0 && (
         <div className="mt-3">
-          <div dir="ltr" className="flex h-14 items-end gap-[2px]">
+          <div dir="ltr" className="relative flex h-6 items-end text-[10.5px] font-bold">
+            {[[arriveIdx, "מגיע"], [passIdx, "חולף"]].map(([i, t]) => (Number(i) >= 0 ? (
+              <span key={String(t)} className={`absolute -translate-x-1/2 whitespace-nowrap rounded px-1 ${t === "מגיע" ? "bg-gold text-navy" : "bg-white/90 text-navy"}`} style={{ left: `${((Number(i) + 0.5) / steps.length) * 100}%` }}>
+                {t} {steps[Number(i)]?.label}
+              </span>
+            ) : null))}
+          </div>
+          <div dir="ltr" className="mt-0.5 flex h-14 items-end gap-[2px]">
             {steps.map((s, i) => {
               const v = series[i] ?? 0;
               const h = v > 0 ? Math.max(10, (Math.log1p(v) / Math.log1p(max)) * 100) : 4;
               return (
-                <span key={`${s.label}-${i}`} title={`${s.label}: ${v ? `${fmtMm(v)} מ״מ/שעה` : "ללא גשם"}`} className={`flex-1 rounded-t-[3px] ${s.kind === "fc" ? "opacity-80" : ""} ${i === nowIdx ? "outline outline-2 outline-gold" : ""}`} style={{ height: `${h}%`, background: v > 0 ? rainColor(v) : "rgb(255 255 255 / 0.18)" }} />
+                <span key={`${s.label}-${i}`} title={`${s.label}: ${v ? `${fmtMm(v)} מ״מ/שעה` : "ללא גשם"}`} className={`flex-1 rounded-t-[3px] ${s.kind === "fc" ? "opacity-80" : ""} ${i === nowIdx || i === arriveIdx || i === passIdx ? "outline outline-2 outline-gold" : ""}`} style={{ height: `${h}%`, background: v > 0 ? rainColor(v) : "rgb(255 255 255 / 0.18)" }} />
               );
             })}
           </div>

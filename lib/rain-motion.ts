@@ -175,3 +175,29 @@ export function shiftedBounds(eastPx: number, northPx: number): [[number, number
   const dLon = (eastPx * mPerPx) / (111320 * Math.cos((midLat * Math.PI) / 180));
   return [[s + dLat, w + dLon], [n + dLat, e + dLon]];
 }
+
+/** סף "יורד גשם" (מ״מ/שעה) — הדרגה הנמוכה בסולם */
+export const WET = 0.1;
+
+export type RainWindow =
+  | { state: "raining"; endsIn: number | null; peak: number } // יורד עכשיו; endsIn = דקות עד שיחלוף (null = לא בשעה הקרובה)
+  | { state: "coming"; startsIn: number; endsIn: number | null; peak: number } // יגיע בעוד startsIn ויחלוף בעוד endsIn (מעכשיו)
+  | { state: "dry" }; // לא יורד ולא צפוי בשעה הקרובה
+
+/**
+ * מתי הגשם יגיע ומתי יחלוף — לפי עוצמת הגשם בנקודה בפריים הנוכחי ובפריימי התחזית (כל FRAME_MINUTES דקות).
+ * now = עוצמה עכשיו, ahead = עוצמה בכל צעד תחזית (+5, +10, ...). "יחלוף" = הצעד הראשון בלי גשם אחרי שהגשם התחיל.
+ */
+export function rainWindow(now: number, ahead: number[]): RainWindow {
+  const wet = (v: number) => v >= WET;
+  const peakFrom = (from: number, to: number) => Math.max(now >= WET && from < 0 ? now : 0, ...ahead.slice(Math.max(0, from), to));
+  if (wet(now)) {
+    const stop = ahead.findIndex((v) => !wet(v));
+    return { state: "raining", endsIn: stop < 0 ? null : (stop + 1) * FRAME_MINUTES, peak: peakFrom(-1, stop < 0 ? ahead.length : stop) };
+  }
+  const start = ahead.findIndex(wet);
+  if (start < 0) return { state: "dry" };
+  const stopRel = ahead.slice(start).findIndex((v) => !wet(v));
+  const stop = stopRel < 0 ? -1 : start + stopRel;
+  return { state: "coming", startsIn: (start + 1) * FRAME_MINUTES, endsIn: stop < 0 ? null : (stop + 1) * FRAME_MINUTES, peak: peakFrom(start, stop < 0 ? ahead.length : stop) };
+}
