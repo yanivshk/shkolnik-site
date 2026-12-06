@@ -4,6 +4,7 @@ import { formatPct, hebrewDate } from "@/lib/format";
 import type { Quote } from "@/lib/types";
 import { AutoRefresh, BottomNav, Clock, WorldClocks } from "@/components/client";
 import { SiteMenu } from "@/components/site-menu";
+import { ShareButton } from "@/components/share-button";
 import { WeatherBar } from "@/components/weather";
 import { DEFAULT_PLACE, getWeather } from "@/lib/weather";
 import { getBroadcasts, getChampions, israelToday } from "@/lib/broadcasts";
@@ -77,16 +78,19 @@ export default async function Home() {
       {/* Header — זכוכית צפה */}
       <header className="fixed inset-x-3 top-3 z-50 mx-auto max-w-5xl" style={{ top: "calc(10px + env(safe-area-inset-top, 0px))" }}>
         <div className="glass-strong flex items-center justify-between rounded-2xl px-4 py-2.5">
-          <a href="#top" className="flex items-center gap-2.5" aria-label="לראש העמוד">
-            <span className="grid h-8 w-8 place-items-center rounded-[10px] border-2 border-gold bg-royal font-latin text-[13px] font-black text-gold">
-              YS
-            </span>
-            <span className="text-[15px] font-bold tracking-tight">
-              שקולניק<span className="text-gold-deep">.</span>
-            </span>
-            <MaccabiLogo className="h-7 w-7" />
-            <RakMaccabi variant="blue" className="hidden min-[400px]:inline-flex max-[399px]:!hidden" />
-          </a>
+          <div className="flex items-center gap-2">
+            <a href="#top" className="flex items-center gap-2.5" aria-label="לראש העמוד">
+              <span className="grid h-8 w-8 place-items-center rounded-[10px] border-2 border-gold bg-royal font-latin text-[13px] font-black text-gold">
+                YS
+              </span>
+              <span className="text-[15px] font-bold tracking-tight">
+                שקולניק<span className="text-gold-deep">.</span>
+              </span>
+              <MaccabiLogo className="h-7 w-7" />
+              <RakMaccabi variant="blue" className="hidden min-[400px]:inline-flex max-[399px]:!hidden" />
+            </a>
+            <ShareButton className="h-8 w-8" />
+          </div>
           <div className="flex items-center gap-3">
             <span className="hidden text-[12px] text-muted sm:inline">{hebrewDate()}</span>
             <span className="h-4 w-px bg-line" />

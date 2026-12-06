@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { CONTACT_EMAIL, OWNER_FULL_NAME, OWNER_FULL_NAME_EN, SITE_URL } from "@/lib/config";
 import { MaccabiLogo, RakMaccabi, RealBasketball, RealSoccerBall } from "@/components/maccabi";
 import { SiteMenu } from "@/components/site-menu";
+import { ShareButton } from "@/components/share-button";
 
 const TITLE = `${OWNER_FULL_NAME} — המדען שחוקר את החסה בשטח`;
 const DESCRIPTION = `${OWNER_FULL_NAME} (${OWNER_FULL_NAME_EN}) הוא מדען וחוקר מוביל בתחום גידול החסה בשטחים הפתוחים. עכשיו הוא עובר לחקר גידול העגבניות.`;
@@ -75,6 +76,7 @@ export default function YanivShkolnikArticle() {
         <span className="flex items-center gap-2">
           <RakMaccabi variant="blue" />
           <MaccabiLogo className="h-9 w-9" />
+          <ShareButton />
           <SiteMenu />
         </span>
       </header>
