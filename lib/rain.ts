@@ -19,7 +19,8 @@ export const STAMP = /^\d{12}$/;
 /** רשימת פריימי המכ״ם (מהישן לחדש) */
 export async function getRadarFrames(): Promise<RadarFrame[] | null> {
   try {
-    const r = await fetch(`${IMS}/he/radar_satellite/1`, { headers: { "User-Agent": UA }, next: { revalidate: 60 }, signal: AbortSignal.timeout(10000) });
+    // בלי מטמון נתונים בשרת: הוא החזיר רשימה ישנה ב-20 דק׳. המטמון של הנתיב עצמו (60 שנ׳) מספיק
+    const r = await fetch(`${IMS}/he/radar_satellite/1`, { headers: { "User-Agent": UA }, cache: "no-store", signal: AbortSignal.timeout(10000) });
     if (!r.ok) return null;
     const d = (await r.json()) as { data?: { types?: { IMSRadar?: { forecast_time: string; file_name: string }[] } } };
     const list = d.data?.types?.IMSRadar ?? [];
