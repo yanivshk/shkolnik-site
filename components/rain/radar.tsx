@@ -155,25 +155,22 @@ export function RadarTab({ active }: { active: boolean }) {
     <div>
       {error && <p role="alert" className="mb-3 rounded-xl bg-down/10 px-3 py-2 text-[13px] font-semibold text-down">{error}</p>}
 
-      <MyRain place={place} setPlace={(p) => setPlace(p)} steps={steps} series={series} nowIdx={nowIdx} motion={motion} />
-
-      <Title sub={latest ? `השירות המטאורולוגי · צולם ב-${hm(latest.time)}${age != null ? ` · לפני ${age} דק׳` : ""}` : undefined}>מכ״ם גשם</Title>
       <section className="overflow-hidden rounded-[var(--radius-card)] border border-white/10 bg-[#0d2152] text-white shadow-[0_18px_40px_-20px_rgba(0,0,0,0.6)]">
         {/* מצב הפריים הנוכחי */}
-        <div className="flex items-center justify-between gap-2 px-3 pb-2 pt-3">
+        <div className="flex items-center justify-between gap-2 px-3 py-2">
           <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12.5px] font-extrabold ${cur?.kind === "fc" ? "bg-gold text-navy" : cur?.kind === "now" ? "bg-white/12 text-white" : "bg-white/8 text-white/85"}`}>
             {cur?.kind === "now" && <span className="live-dot h-1.5 w-1.5 rounded-full bg-up" />}
             {cur ? (cur.kind === "fc" ? `תחזית · ${cur.label} (+${(cur.k ?? 0) * FRAME_MINUTES} דק׳)` : cur.kind === "now" ? `עכשיו · ${cur.label}` : `לפני ${Math.round((Date.parse(latest!.time) - cur.time) / 60_000)} דק׳ · ${cur.label}`) : "טוען…"}
           </span>
-          <span className="text-[11.5px] text-white/60">{fetchedAt ? `נבדק ${hm(new Date(fetchedAt).toISOString())} · מתעדכן כל 2 דק׳` : ""}</span>
+          <PlacePicker value={place} onChange={setPlace} dark />
         </div>
         <div className="relative">
-          <div ref={ref} className="h-[440px] w-full bg-[#1b1b1d] max-[380px]:h-[400px]" aria-label="מפת מכ״ם הגשם — גררו להזזה, צבטו לזום" />
+          <div ref={ref} className="rain-map-h w-full bg-[#1b1b1d]" aria-label="מפת מכ״ם הגשם — גררו להזזה, צבטו לזום" />
           {!frames.length && !error && <div className="pointer-events-none absolute inset-0 grid place-items-center text-[13px] text-white/70">טוען את המכ״ם…</div>}
         </div>
 
         {/* ציר הזמן */}
-        <div className="flex items-center gap-2 px-3 py-3">
+        <div className="flex items-center gap-2 px-3 py-2">
           <button
             type="button"
             onClick={() => { userPicked.current = true; if (!playing && idx === steps.length - 1) setIdx(0); setPlaying((p) => !p); }}
@@ -203,6 +200,14 @@ export function RadarTab({ active }: { active: boolean }) {
         </div>
         <Legend />
       </section>
+      <p className="mt-1.5 px-1 text-[11.5px] text-muted">
+        {latest ? `מכ״ם השירות המטאורולוגי · צולם ב-${hm(latest.time)}${age != null ? ` · לפני ${age} דק׳` : ""}` : "מכ״ם השירות המטאורולוגי"}
+        {fetchedAt ? ` · נבדק ${hm(new Date(fetchedAt).toISOString())} · מתעדכן כל 2 דק׳` : ""}
+      </p>
+
+      <div className="mt-4">
+        <MyRain place={place} setPlace={(p) => setPlace(p)} steps={steps} series={series} nowIdx={nowIdx} motion={motion} />
+      </div>
 
       <Title sub="קורלציה בין 4 הפריימים האחרונים, על גשם חזק מ-4 מ״מ/שעה">וקטור תנועת העננים</Title>
       <MotionCard motion={motion} />
@@ -330,9 +335,9 @@ function MotionCard({ motion }: { motion: Motion | null | undefined }) {
 
 function Legend() {
   return (
-    <div className="border-t border-white/10 px-3 py-2.5">
-      <p className="mb-1.5 text-[11.5px] font-semibold text-white/65">עוצמת גשם (מ״מ/שעה)</p>
-      <div dir="ltr" className="flex overflow-hidden rounded-md">
+    <div className="flex items-center gap-2 border-t border-white/10 px-3 py-2">
+      <p className="shrink-0 text-[11px] font-semibold leading-tight text-white/65">עוצמה<br />מ״מ/שעה</p>
+      <div dir="ltr" className="flex flex-1 overflow-hidden rounded-md">
         {RAIN_SCALE.map((c) => (
           <span key={c.mm} className="flex-1 py-1 text-center text-[9.5px] font-bold leading-none" style={{ background: c.color, color: c.mm >= 9 && c.mm <= 30 ? "#13306e" : "white" }}>{c.mm}</span>
         ))}

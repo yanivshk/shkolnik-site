@@ -235,3 +235,6 @@ body:has(.sea-text) main .text-\[15px\] { font-size: 17.25px; }
 .rain-range { -webkit-appearance: none; appearance: none; height: 6px; border-radius: 9999px; background: linear-gradient(90deg, rgb(255 255 255 / 0.35) 0 var(--now), #ffd23f var(--now) 100%); outline: none; }
 .rain-range::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 9999px; background: #fff; border: 3px solid #ffd23f; box-shadow: 0 2px 8px rgb(0 0 0 / 0.5); cursor: pointer; }
 .rain-range::-moz-range-thumb { width: 18px; height: 18px; border-radius: 9999px; background: #fff; border: 3px solid #ffd23f; cursor: pointer; }
+
+/* מפת המכ״ם בדף הגשם: נכנסת כולה במסך הראשון (כולל ציר הזמן והמקרא) */
+.rain-map-h { height: clamp(220px, calc(100svh - var(--rain-map-off, 394px) - env(safe-area-inset-top, 0px)), 520px); }
