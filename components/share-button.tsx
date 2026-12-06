@@ -23,8 +23,9 @@ export function ShareButton({ className = "h-9 w-9" }: { className?: string }) {
   return (
     <span className="relative inline-flex">
       <button type="button" onClick={share} aria-label="שיתוף הקישור לדף" className={`grid place-items-center rounded-xl border border-line bg-white/70 text-royal ${className}`}>
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4" />
+        {/* חץ יוצא מקופסה (כמו באייפון), גדול ב-15% מאייקון התפריט */}
+        <svg viewBox="0 0 24 24" className="h-[23px] w-[23px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M12 3v12M8 7l4-4 4 4" /><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2" />
         </svg>
       </button>
       {copied && (
