@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 export const MENU = [
   { href: "/hebrew-calendar", label: "לוח שנה עברי" },
   { href: "/sea", label: "ים, רוח, גלים" },
+  { href: "/rain", label: "גשם גשם מטפטף" },
   { href: "/sports-tables", label: "טבלאות ספורט" },
   { href: "/funds", label: "קרנות ותשואות" },
   { href: "/pension", label: "פנסיה - ביטוח מנהלים" },

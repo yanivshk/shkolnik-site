@@ -8,7 +8,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https://upload.wikimedia.org https://a.espncdn.com https://tilecache.rainviewer.com https://server.arcgisonline.com",
   "font-src 'self' data:",
-  "connect-src 'self'",
+  "connect-src 'self' https://api.open-meteo.com",
   "frame-src https://calendar.2net.co.il",
   "frame-ancestors 'none'",
   "base-uri 'self'",
@@ -23,7 +23,7 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self), payment=(), usb=()" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   // עד ההשקה — חסימת אינדוקס במנועי חיפוש
   ...(isPublic ? [] : [{ key: "X-Robots-Tag", value: "noindex, nofollow" }]),
