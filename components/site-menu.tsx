@@ -8,7 +8,7 @@ export const MENU = [
   { href: "/sea", label: "ים, רוח, גלים" },
   { href: "/rain", label: "גשם גשם מטפטף" },
   { href: "/sports-tables", label: "טבלאות ספורט" },
-  { href: "/funds", label: "קרנות ותשואות" },
+  { href: "/funds", label: "קרנות השתלמות" },
   { href: "/pension", label: "פנסיה - ביטוח מנהלים" },
   { href: "/ai-tools", label: "כלי AI" },
   { href: "/support-tools", label: "כלי תמיכה" },
