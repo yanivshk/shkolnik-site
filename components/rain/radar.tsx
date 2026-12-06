@@ -39,6 +39,9 @@ export function RadarTab({ active }: { active: boolean }) {
   const [place, setPlace] = useState<RainPlace>(DEFAULT_RAIN_PLACE);
   const [fetchedAt, setFetchedAt] = useState<number>(0);
   const [now, setNow] = useState(() => Date.now());
+  // הדמיה בלבד: בחירת פריסה לפי ?v=3 / ?v=4
+  const [variant, setVariant] = useState(3);
+  useEffect(() => { const v = Number(new URLSearchParams(location.search).get("v")); if (v === 3 || v === 4) setVariant(v); }, []);
   const userPicked = useRef(false);
 
   // רשימת הפריימים — בטעינה, כל 2 דקות ובחזרה לדף
@@ -172,6 +175,37 @@ export function RadarTab({ active }: { active: boolean }) {
   const age = latest ? Math.max(0, Math.round((now - Date.parse(latest.time)) / 60_000)) : null;
 
   const rs = rainStatus(place, steps, series, nowIdx, motion);
+  const timeline = (
+      <div className={`flex gap-2 px-3 ${variant === 4 ? "items-end pb-2.5 pt-0" : "items-center pb-2 pt-1.5"}`}>
+        <button
+          type="button"
+          onClick={() => { userPicked.current = true; if (!playing && idx === steps.length - 1) setIdx(0); setPlaying((p) => !p); }}
+          aria-label={playing ? "עצירה" : "ניגון"}
+          className={`${variant === 4 ? "mb-3" : ""} grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gold text-navy shadow-[0_6px_16px_-6px_rgba(0,0,0,.5)]`}
+        >
+          {playing ? <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg> : <svg viewBox="0 0 24 24" className="h-5 w-5 -scale-x-100" fill="currentColor" aria-hidden><path d="M7 5v14l11-7z" /></svg>}
+        </button>
+        <div className="min-w-0 flex-1">
+          {variant === 4 && <RainBars rs={rs} steps={steps} series={series} nowIdx={nowIdx} cur={idx} />}
+          <input
+            type="range"
+            min={0}
+            max={Math.max(0, steps.length - 1)}
+            value={Math.max(0, idx)}
+            onChange={(e) => { userPicked.current = true; setPlaying(false); setIdx(Number(e.target.value)); }}
+            aria-label="בחירת זמן"
+            dir="ltr"
+            className={`rain-range w-full ${variant === 4 ? "mt-1.5" : "mt-1"}`}
+            style={{ ["--now" as string]: `${steps.length > 1 ? (nowIdx / (steps.length - 1)) * 100 : 100}%` }}
+          />
+          <div dir="ltr" className="mt-0.5 flex justify-between text-[11px] text-white/60">
+            <span className="tabular">{steps[0]?.label}</span>
+            <span className="tabular font-bold text-white/85">עכשיו {steps[nowIdx]?.label}</span>
+            <span className="tabular text-gold">{motion ? steps.at(-1)?.label : motion === undefined ? "מחשב תחזית…" : "אין תחזית"}</span>
+          </div>
+        </div>
+      </div>
+  );
 
   return (
     <div>
@@ -192,41 +226,23 @@ export function RadarTab({ active }: { active: boolean }) {
         </div>
         {/* גשם אצלי: מתי היה ומתי יהיה */}
         <RainStatusLine rs={rs} />
+        {/* הדמיה 3: הגרף מתחת לכותרת, ציר הזמן מתחת למפה · הדמיה 4: הגרף וציר הזמן יחד מעל המפה */}
+        {variant === 3 && (
+          <div className="px-3 pb-2.5">
+            <RainBars rs={rs} steps={steps} series={series} nowIdx={nowIdx} cur={idx} />
+            <div dir="ltr" className="mt-0.5 flex justify-between text-[10.5px] text-white/60">
+              <span className="tabular">{steps[0]?.label}</span>
+              <span className="font-bold text-white/85">עכשיו</span>
+              <span className="tabular text-gold">{steps.length > nowIdx + 1 ? steps.at(-1)?.label : ""}</span>
+            </div>
+          </div>
+        )}
+        {variant === 4 && timeline}
         <div className="relative">
           <div ref={ref} className="rain-map-h w-full bg-[#1b1b1d]" aria-label="מפת מכ״ם הגשם — גררו להזזה, צבטו לזום" />
           {!frames.length && !error && <div className="pointer-events-none absolute inset-0 grid place-items-center text-[13px] text-white/70">טוען את המכ״ם…</div>}
         </div>
-
-        {/* ציר הזמן + גרף הגשם בנקודה, על אותו ציר */}
-        <div className="flex items-end gap-2 px-3 pb-2 pt-1.5">
-          <button
-            type="button"
-            onClick={() => { userPicked.current = true; if (!playing && idx === steps.length - 1) setIdx(0); setPlaying((p) => !p); }}
-            aria-label={playing ? "עצירה" : "ניגון"}
-            className="mb-3 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gold text-navy shadow-[0_6px_16px_-6px_rgba(0,0,0,.5)]"
-          >
-            {playing ? <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg> : <svg viewBox="0 0 24 24" className="h-5 w-5 -scale-x-100" fill="currentColor" aria-hidden><path d="M7 5v14l11-7z" /></svg>}
-          </button>
-          <div className="min-w-0 flex-1">
-            <RainBars rs={rs} steps={steps} series={series} nowIdx={nowIdx} cur={idx} />
-            <input
-              type="range"
-              min={0}
-              max={Math.max(0, steps.length - 1)}
-              value={Math.max(0, idx)}
-              onChange={(e) => { userPicked.current = true; setPlaying(false); setIdx(Number(e.target.value)); }}
-              aria-label="בחירת זמן"
-              dir="ltr"
-              className="rain-range mt-1.5 w-full"
-              style={{ ["--now" as string]: `${steps.length > 1 ? (nowIdx / (steps.length - 1)) * 100 : 100}%` }}
-            />
-            <div dir="ltr" className="mt-0.5 flex justify-between text-[11px] text-white/60">
-              <span className="tabular">{steps[0]?.label}</span>
-              <span className="tabular font-bold text-white/85">עכשיו {steps[nowIdx]?.label}</span>
-              <span className="tabular text-gold">{motion ? steps.at(-1)?.label : motion === undefined ? "מחשב תחזית…" : "אין תחזית"}</span>
-            </div>
-          </div>
-        </div>
+        {variant === 3 && timeline}
         <Legend />
       </section>
       <p className="mt-1.5 px-1 text-[11.5px] text-muted">
