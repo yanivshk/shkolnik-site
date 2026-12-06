@@ -18,7 +18,7 @@ const PRODUCTS: { key: Product; label: string; sub: string; icon: string; about:
     sub: "מקיפה וכללית",
     icon: "M12 3 3 8v2h18V8zM5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18",
     about: "פנסיה מקיפה היא הקרן העיקרית (חיסכון + ביטוח שארים ונכות); פנסיה כללית (משלימה) מיועדת להפקדות שמעל תקרת המקיפה.",
-    labels: { search: "חיפוש קרן פנסיה", placeholder: "שם חברה או מסלול — למשל: מגדל מניות", noun: "מסלולי פנסיה", idLabel: "מס׳ מסלול", segmentsLabel: "סוג הקרן" },
+    labels: { search: "חיפוש קרן פנסיה", placeholder: "חברה, מסלול או מס׳ קופה — למשל: מגדל מניות", noun: "מסלולי פנסיה", idLabel: "מס׳ קופה", segmentsLabel: "סוג הקרן" },
   },
   {
     key: "insurance",
@@ -26,7 +26,7 @@ const PRODUCTS: { key: Product; label: string; sub: string; icon: string; about:
     sub: "פוליסות חיסכון",
     icon: "M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6zM9 12l2 2 4-4",
     about: "פוליסות ביטוח מנהלים לפי תקופת ההנפקה. פוליסות מ-2004 הן הנפוצות כיום; לפוליסות ישנות יותר יש מסלולים ותנאים אחרים.",
-    labels: { search: "חיפוש מסלול ביטוח מנהלים", placeholder: "שם חברת ביטוח או מסלול — למשל: הראל כללי", noun: "מסלולי ביטוח מנהלים", idLabel: "מס׳ מסלול", segmentsLabel: "תקופת הפוליסה" },
+    labels: { search: "חיפוש מסלול ביטוח מנהלים", placeholder: "חברה, מסלול או מס׳ קופה — למשל: הראל כללי", noun: "מסלולי ביטוח מנהלים", idLabel: "מס׳ קופה", segmentsLabel: "תקופת הפוליסה" },
   },
 ];
 
