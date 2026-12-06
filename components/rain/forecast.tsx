@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { RAIN_PLACES, type RainPlace } from "@/lib/rain-places";
+import { DEFAULT_RAIN_PLACE, RAIN_PLACES, type RainPlace } from "@/lib/rain-places";
 import { Card, PlacePicker, Segmented, Title } from "./ui";
 
 /**
@@ -108,7 +108,7 @@ export function ForecastTab() {
   const [data, setData] = useState<{ places: RainPlace[]; series: Series[] } | null>(null);
   const [custom, setCustom] = useState<{ place: RainPlace; series: Series } | null>(null);
   const [status, setStatus] = useState<"loading" | "ok" | "busy" | "error">("loading");
-  const [place, setPlace] = useState<RainPlace>(RAIN_PLACES[0]);
+  const [place, setPlace] = useState<RainPlace>(DEFAULT_RAIN_PLACE);
   const [model, setModel] = useState<ModelKey>("ecmwf_ifs025");
   const [agg, setAgg] = useState<Agg>(6);
   const [range, setRange] = useState<Range>(3);
