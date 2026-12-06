@@ -1,5 +1,6 @@
 import { MaccabiLogo, RealBasketball, RealSoccerBall } from "@/components/maccabi";
 import { SiteMenu } from "@/components/site-menu";
+import { ShareButton } from "@/components/share-button";
 
 /*
  * מערכת העיצוב של תתי-העמודים.
@@ -45,6 +46,7 @@ export function SubPage({ title, subtitle, eyebrow, stats, children, jsonLd, com
         </a>
         <span className="flex items-center gap-2">
           <MaccabiLogo className="h-9 w-9" />
+          <ShareButton />
           <SiteMenu />
         </span>
       </header>
@@ -177,6 +179,7 @@ export function ProfileArticle({ name, nameEn, eyebrow, headline, paragraphs }: 
         </a>
         <span className="flex items-center gap-2">
           <MaccabiLogo className="h-9 w-9" />
+          <ShareButton />
           <SiteMenu />
         </span>
       </header>
