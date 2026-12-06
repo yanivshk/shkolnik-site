@@ -13,7 +13,7 @@ import { validateFunds } from "@/lib/funds-validate";
 
 /** כיתובים לפי המוצר */
 export type Labels = { search: string; placeholder: string; noun: string; idLabel: string; segmentsLabel?: string };
-const GEMEL_LABELS: Labels = { search: "חיפוש קרן השתלמות", placeholder: "שם חברה, קרן או מסלול — למשל: מגדל מניות", noun: "מסלולי קרנות השתלמות", idLabel: "מס׳ קופה" };
+const GEMEL_LABELS: Labels = { search: "חיפוש קרן השתלמות", placeholder: "חברה, מסלול או מס׳ קופה — למשל: מגדל מניות", noun: "מסלולי קרנות השתלמות", idLabel: "מס׳ קופה" };
 
 type Metric = "ytd" | "y1" | "y3" | "y5";
 const METRICS: { key: Metric; label: string; long: string }[] = [
@@ -44,7 +44,16 @@ function Title({ children, sub }: { children: React.ReactNode; sub?: React.React
 
 /* ---------------- בחירה: חיפוש, חברה, מסלול ---------------- */
 
-function TrackRow({ f, onPick, active }: { f: Fund; onPick: (f: Fund) => void; active: boolean }) {
+/** מספר הקופה — מוצג תמיד ליד כל מסלול */
+function IdTag({ id, label, light = false }: { id: number; label: string; light?: boolean }) {
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-px text-[11px] font-bold ${light ? "bg-white/15 text-white/90" : "bg-royal/[0.07] text-royal"}`}>
+      {label} <span dir="ltr" className="tabular">{id}</span>
+    </span>
+  );
+}
+
+function TrackRow({ f, onPick, active, idLabel }: { f: Fund; onPick: (f: Fund) => void; active: boolean; idLabel: string }) {
   return (
     <li>
       <button
@@ -54,7 +63,7 @@ function TrackRow({ f, onPick, active }: { f: Fund; onPick: (f: Fund) => void; a
         className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-right transition-colors ${active ? "bg-gold/40" : "hover:bg-royal/[0.05]"}`}
       >
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[15px] font-bold text-ink">{f.company} · {f.track}</span>
+          <span className="flex min-w-0 items-center gap-1.5"><span className="truncate text-[15px] font-bold text-ink">{f.company} · {f.track}</span><IdTag id={f.id} label={idLabel} /></span>
           <span className="block truncate text-[12px] text-muted">{f.segment ? `${f.segment} · ` : ""}{f.group}{f.open ? "" : ` · ${f.population}`} · {fmtAssets(f.assets)}</span>
         </span>
         <span className="shrink-0 text-left">
@@ -82,7 +91,8 @@ function Picker({ funds, leading, sel, onPick, labels }: { funds: Fund[]; leadin
   const results = useMemo(() => {
     if (term.length < 2) return [];
     const words = term.split(/\s+/);
-    return funds.filter((f) => words.every((w) => `${f.name} ${f.company} ${f.group}`.includes(w))).slice(0, 12);
+    // חיפוש גם לפי מספר הקופה
+    return funds.filter((f) => words.every((w) => `${f.name} ${f.company} ${f.group} ${f.id}`.includes(w))).slice(0, 12);
   }, [funds, term]);
   const tracks = useMemo(() => (company ? funds.filter((f) => f.company === company && (!segment || f.segment === segment)) : []), [funds, company, segment]);
   const list = term.length >= 2 ? results : tracks;
@@ -136,7 +146,7 @@ function Picker({ funds, leading, sel, onPick, labels }: { funds: Fund[]; leadin
             {term.length >= 2 ? (results.length ? `${results.length} מסלולים נמצאו` : `לא נמצאו מסלולים עבור „${term}“`) : `המסלולים של ${company}${segment ? ` · ${segment}` : ""} · בחרו מסלול`}
           </p>
           <ul className="max-h-[340px] overflow-y-auto overscroll-contain">
-            {list.map((f) => <TrackRow key={f.id} f={f} onPick={(x) => { onPick(x); setQ(""); }} active={sel?.id === f.id} />)}
+            {list.map((f) => <TrackRow key={f.id} f={f} onPick={(x) => { onPick(x); setQ(""); }} active={sel?.id === f.id} idLabel={labels.idLabel} />)}
           </ul>
         </div>
       )}
@@ -146,7 +156,7 @@ function Picker({ funds, leading, sel, onPick, labels }: { funds: Fund[]; leadin
 
 /* ---------------- סיכום המסלול ---------------- */
 
-function Summary({ f, rank, n }: { f: Fund; rank: number; n: number }) {
+function Summary({ f, rank, n, idLabel }: { f: Fund; rank: number; n: number; idLabel: string }) {
   const cells: [string, number | null][] = [["חודש אחרון", f.m1], ["12 חודשים", f.y1], ["3 שנים", f.y3], ["5 שנים", f.y5]];
   return (
     <section className="relative isolate overflow-hidden rounded-[var(--radius-card)] bg-gradient-to-br from-navy via-royal to-royal-2 p-4 text-white shadow-[0_18px_40px_-20px_rgba(19,48,110,0.8)]">
@@ -155,6 +165,7 @@ function Summary({ f, rank, n }: { f: Fund; rank: number; n: number }) {
         <div className="min-w-0">
           <p className="text-[13px] font-semibold text-white/75">{f.company} · {f.segment ? `${f.segment} · ` : ""}{f.group}</p>
           <h2 className="text-[22px] font-black leading-tight">{f.track}</h2>
+          <div className="mt-1"><IdTag id={f.id} label={idLabel} light /></div>
         </div>
         {n > 1 && (
           <div className="shrink-0 rounded-2xl bg-gold px-3 py-1.5 text-center text-navy shadow-[0_6px_16px_-6px_rgba(0,0,0,.4)]">
@@ -189,7 +200,7 @@ function Summary({ f, rank, n }: { f: Fund; rank: number; n: number }) {
 
 /* ---------------- דירוג בקבוצה ---------------- */
 
-function Ranking({ f, peers, metric, setMetric, onPick }: { f: Fund; peers: Fund[]; metric: Metric; setMetric: (m: Metric) => void; onPick: (f: Fund) => void }) {
+function Ranking({ f, peers, metric, setMetric, onPick, idLabel }: { f: Fund; peers: Fund[]; metric: Metric; setMetric: (m: Metric) => void; onPick: (f: Fund) => void; idLabel: string }) {
   const sorted = peers.filter((p) => p[metric] != null).sort((a, b) => b[metric]! - a[metric]!);
   const rank = sorted.findIndex((p) => p.id === f.id) + 1;
   const top = sorted.slice(0, 10);
@@ -212,7 +223,7 @@ function Ranking({ f, peers, metric, setMetric, onPick }: { f: Fund; peers: Fund
             <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-royal/[0.07]">
               <span className={`block h-full rounded-full ${me ? "bg-navy" : v >= 0 ? "bg-royal-2/70" : "bg-down/60"}`} style={{ width: `${Math.max(3, (Math.abs(v) / max) * 100)}%` }} />
             </span>
-            <span className="mt-0.5 block text-[11px] text-muted">דמי ניהול {p.fee != null ? `${p.fee.toFixed(2)}%` : "—"} · שארפ {p.sharpe ?? "—"} · {fmtAssets(p.assets)}</span>
+            <span className="mt-0.5 block text-[11px] text-muted">{idLabel} <span dir="ltr" className="tabular font-semibold text-royal">{p.id}</span> · דמי ניהול {p.fee != null ? `${p.fee.toFixed(2)}%` : "—"} · שארפ {p.sharpe ?? "—"} · {fmtAssets(p.assets)}</span>
           </span>
           <span dir="ltr" className={`tabular text-[15px] font-extrabold ${tone(v)}`}>{fmtPct(v, 2)}</span>
         </button>
@@ -317,6 +328,7 @@ function Chart({ f, peers, months }: { f: Fund; peers: Fund[]; months: string[] 
 function Details({ f, idLabel }: { f: Fund; idLabel: string }) {
   const bars: [string, number | null][] = [["חשיפה למניות", f.stocks], ["חשיפה לחו״ל", f.foreign], ["חשיפה למט״ח", f.fx], ["נכסים סחירים ונזילים", f.liquid]];
   const facts: [string, string][] = [
+    [idLabel.replace("מס׳", "מספר"), String(f.id)],
     ["דמי ניהול מצבירה", f.fee != null ? `${f.fee.toFixed(2)}%` : "—"],
     ...(f.depositFee != null ? [["דמי ניהול מהפקדה", `${f.depositFee.toFixed(2)}%`] as [string, string]] : []),
     ["היקף נכסים", fmtAssets(f.assets)],
@@ -385,10 +397,10 @@ export function FundsExplorer({ data: raw, leading, labels = GEMEL_LABELS, query
       {sel ? (
         <div id="fund-summary" className="scroll-mt-4">
           <Title sub={`נכון ל${periodLabel(data.period)}`}>סיכום תשואות</Title>
-          <Summary f={sel} rank={r.rank} n={r.n} />
+          <Summary f={sel} rank={r.rank} n={r.n} idLabel={labels.idLabel} />
 
           <Title sub={`${r.n} מסלולי ${sel.group}${sel.segment ? ` · ${sel.segment}` : ""} · עד 10 המובילים`}>דירוג מול מסלולים דומים</Title>
-          <Ranking f={sel} peers={peers} metric={metric} setMetric={setMetric} onPick={pick} />
+          <Ranking f={sel} peers={peers} metric={metric} setMetric={setMetric} onPick={pick} idLabel={labels.idLabel} />
 
           <Title sub="תשואה מצטברת מול ממוצע הקבוצה">12 החודשים האחרונים</Title>
           <Chart f={sel} peers={peers} months={data.months} />
