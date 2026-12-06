@@ -6,7 +6,7 @@ import { getFunds, LEADING, type FundsData } from "@/lib/funds";
 import { validateFunds } from "@/lib/funds-validate";
 
 export const metadata: Metadata = {
-  title: "קרנות ותשואות",
+  title: "קרנות השתלמות",
   description: "קרנות השתלמות: חיפוש לפי חברה ומסלול, סיכום תשואות ודירוג מול מסלולים דומים — לפי נתוני גמל-נט של משרד האוצר.",
   alternates: { canonical: "/funds" },
 };
@@ -25,7 +25,7 @@ export default async function Page() {
   else throw new Error(`[funds] הנתונים לא עברו אימות: ${check.issues.join("; ")}`);
 
   return (
-    <SubPage title="קרנות ותשואות" subtitle={`קרנות השתלמות · תשואות ודירוג מול מסלולים דומים${data.period ? ` · ${periodLabel(data.period)}` : ""}`} compact>
+    <SubPage title="קרנות השתלמות" subtitle={`קרנות השתלמות · תשואות ודירוג מול מסלולים דומים${data.period ? ` · ${periodLabel(data.period)}` : ""}`} compact>
       <FundsExplorer data={data} leading={LEADING} />
     </SubPage>
   );
