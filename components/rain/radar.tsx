@@ -110,6 +110,26 @@ export function RadarTab({ active }: { active: boolean }) {
   const pin = useRef<Leaflet.CircleMarker | null>(null);
   useEffect(() => { if (active && ctx) setTimeout(() => ctx.map.invalidateSize(), 50); }, [active, ctx]);
 
+  // גובה המפה: כל הכרטיס (גשם אצלי, מפה, ציר זמן ומקרא) נכנס במסך הראשון
+  const cardRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const card = cardRef.current;
+    if (!card || !active) return;
+    const fit = () => {
+      const mapEl = card.querySelector<HTMLElement>(".rain-map-h");
+      const c = card.getBoundingClientRect();
+      if (!mapEl || !c.height) return;
+      const m = mapEl.getBoundingClientRect();
+      card.style.setProperty("--rain-map-off", `${Math.round(m.top + window.scrollY + (c.bottom - m.bottom) + 12)}px`);
+      ctx?.map.invalidateSize();
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(card);
+    window.addEventListener("resize", fit);
+    return () => { ro.disconnect(); window.removeEventListener("resize", fit); };
+  }, [active, ctx]);
+
   // שכבות המכ״ם: כל הפריימים נטענים מראש ומוחלפים בשקיפות (בלי הבהוב)
   useEffect(() => {
     if (!ctx) return;
@@ -151,58 +171,77 @@ export function RadarTab({ active }: { active: boolean }) {
   const latest = frames.at(-1);
   const age = latest ? Math.max(0, Math.round((now - Date.parse(latest.time)) / 60_000)) : null;
 
+  const rs = rainStatus(place, steps, series, nowIdx, motion);
+  const timeline = (
+    <div className="flex items-center gap-2 px-3 pb-2 pt-1.5">
+        <button
+          type="button"
+          onClick={() => { userPicked.current = true; if (!playing && idx === steps.length - 1) setIdx(0); setPlaying((p) => !p); }}
+          aria-label={playing ? "עצירה" : "ניגון"}
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gold text-navy shadow-[0_6px_16px_-6px_rgba(0,0,0,.5)]"
+        >
+          {playing ? <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg> : <svg viewBox="0 0 24 24" className="h-5 w-5 -scale-x-100" fill="currentColor" aria-hidden><path d="M7 5v14l11-7z" /></svg>}
+        </button>
+        <div className="min-w-0 flex-1">
+          <input
+            type="range"
+            min={0}
+            max={Math.max(0, steps.length - 1)}
+            value={Math.max(0, idx)}
+            onChange={(e) => { userPicked.current = true; setPlaying(false); setIdx(Number(e.target.value)); }}
+            aria-label="בחירת זמן"
+            dir="ltr"
+            className="rain-range mt-1 w-full"
+            style={{ ["--now" as string]: `${steps.length > 1 ? (nowIdx / (steps.length - 1)) * 100 : 100}%` }}
+          />
+          <div dir="ltr" className="mt-0.5 flex justify-between text-[11px] text-white/60">
+            <span className="tabular">{steps[0]?.label}</span>
+            <span className="tabular font-bold text-white/85">עכשיו {steps[nowIdx]?.label}</span>
+            <span className="tabular text-gold">{motion ? steps.at(-1)?.label : motion === undefined ? "מחשב תחזית…" : "אין תחזית"}</span>
+          </div>
+        </div>
+      </div>
+  );
+
   return (
     <div>
       {error && <p role="alert" className="mb-3 rounded-xl bg-down/10 px-3 py-2 text-[13px] font-semibold text-down">{error}</p>}
 
-      <MyRain place={place} setPlace={(p) => setPlace(p)} steps={steps} series={series} nowIdx={nowIdx} motion={motion} />
-
-      <Title sub={latest ? `השירות המטאורולוגי · צולם ב-${hm(latest.time)}${age != null ? ` · לפני ${age} דק׳` : ""}` : undefined}>מכ״ם גשם</Title>
-      <section className="overflow-hidden rounded-[var(--radius-card)] border border-white/10 bg-[#0d2152] text-white shadow-[0_18px_40px_-20px_rgba(0,0,0,0.6)]">
-        {/* מצב הפריים הנוכחי */}
-        <div className="flex items-center justify-between gap-2 px-3 pb-2 pt-3">
+      <h2 className="mb-1.5 flex items-baseline gap-2 px-1 text-[16px] font-extrabold leading-tight text-navy">
+        מכ״ם גשם
+        <span className="truncate text-[11.5px] font-semibold text-muted">{latest ? `השירות המטאורולוגי · צולם ${hm(latest.time)}${age != null ? ` · לפני ${age} דק׳` : ""}` : "השירות המטאורולוגי"}</span>
+      </h2>
+      <section ref={cardRef} className="overflow-hidden rounded-[var(--radius-card)] border border-white/10 bg-[#0d2152] text-white shadow-[0_18px_40px_-20px_rgba(0,0,0,0.6)]">
+        {/* מצב הפריים הנוכחי + בחירת עיר */}
+        <div className="flex items-center justify-between gap-2 px-3 pb-1.5 pt-2">
           <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12.5px] font-extrabold ${cur?.kind === "fc" ? "bg-gold text-navy" : cur?.kind === "now" ? "bg-white/12 text-white" : "bg-white/8 text-white/85"}`}>
             {cur?.kind === "now" && <span className="live-dot h-1.5 w-1.5 rounded-full bg-up" />}
             {cur ? (cur.kind === "fc" ? `תחזית · ${cur.label} (+${(cur.k ?? 0) * FRAME_MINUTES} דק׳)` : cur.kind === "now" ? `עכשיו · ${cur.label}` : `לפני ${Math.round((Date.parse(latest!.time) - cur.time) / 60_000)} דק׳ · ${cur.label}`) : "טוען…"}
           </span>
-          <span className="text-[11.5px] text-white/60">{fetchedAt ? `נבדק ${hm(new Date(fetchedAt).toISOString())} · מתעדכן כל 2 דק׳` : ""}</span>
+          <PlacePicker value={place} onChange={setPlace} dark />
         </div>
-        <div className="relative">
-          <div ref={ref} className="h-[440px] w-full bg-[#1b1b1d] max-[380px]:h-[400px]" aria-label="מפת מכ״ם הגשם — גררו להזזה, צבטו לזום" />
-          {!frames.length && !error && <div className="pointer-events-none absolute inset-0 grid place-items-center text-[13px] text-white/70">טוען את המכ״ם…</div>}
-        </div>
-
-        {/* ציר הזמן */}
-        <div className="flex items-center gap-2 px-3 py-3">
-          <button
-            type="button"
-            onClick={() => { userPicked.current = true; if (!playing && idx === steps.length - 1) setIdx(0); setPlaying((p) => !p); }}
-            aria-label={playing ? "עצירה" : "ניגון"}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gold text-navy shadow-[0_6px_16px_-6px_rgba(0,0,0,.5)]"
-          >
-            {playing ? <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg> : <svg viewBox="0 0 24 24" className="h-5 w-5 -scale-x-100" fill="currentColor" aria-hidden><path d="M7 5v14l11-7z" /></svg>}
-          </button>
-          <div className="min-w-0 flex-1">
-            <input
-              type="range"
-              min={0}
-              max={Math.max(0, steps.length - 1)}
-              value={Math.max(0, idx)}
-              onChange={(e) => { userPicked.current = true; setPlaying(false); setIdx(Number(e.target.value)); }}
-              aria-label="בחירת זמן"
-              dir="ltr"
-              className="rain-range w-full"
-              style={{ ["--now" as string]: `${steps.length > 1 ? (nowIdx / (steps.length - 1)) * 100 : 100}%` }}
-            />
-            <div dir="ltr" className="mt-1 flex justify-between text-[11px] text-white/60">
-              <span className="tabular">{steps[0]?.label}</span>
-              <span className="tabular font-bold text-white/85">עכשיו {steps[nowIdx]?.label}</span>
-              <span className="tabular text-gold">{motion ? steps.at(-1)?.label : motion === undefined ? "מחשב תחזית…" : "אין תחזית"}</span>
-            </div>
+        {/* גשם אצלי: מתי היה ומתי יהיה */}
+        <RainStatusLine rs={rs} />
+        {/* גרף הגשם בנקודה: שעה אחורה ושעה קדימה */}
+        <div className="px-3 pb-2.5">
+          <RainBars rs={rs} steps={steps} series={series} nowIdx={nowIdx} cur={idx} />
+          <div dir="ltr" className="mt-0.5 flex justify-between text-[10.5px] text-white/60">
+            <span className="tabular">{steps[0]?.label}</span>
+            <span className="font-bold text-white/85">עכשיו</span>
+            <span className="tabular text-gold">{steps.length > nowIdx + 1 ? steps.at(-1)?.label : ""}</span>
           </div>
         </div>
+        <div className="relative">
+          <div ref={ref} className="rain-map-h w-full bg-[#1b1b1d]" aria-label="מפת מכ״ם הגשם — גררו להזזה, צבטו לזום" />
+          {!frames.length && !error && <div className="pointer-events-none absolute inset-0 grid place-items-center text-[13px] text-white/70">טוען את המכ״ם…</div>}
+        </div>
+        {/* ציר הזמן */}
+        {timeline}
         <Legend />
       </section>
+      <p className="mt-1.5 px-1 text-[11.5px] text-muted">
+        גשם אצלי: עוצמת הגשם ב{place.name} שעה אחורה ושעה קדימה (לפי תנועת העננים){fetchedAt ? ` · נבדק ${hm(new Date(fetchedAt).toISOString())} · מתעדכן כל 2 דק׳` : ""}
+      </p>
 
       <Title sub="קורלציה בין 4 הפריימים האחרונים, על גשם חזק מ-4 מ״מ/שעה">וקטור תנועת העננים</Title>
       <MotionCard motion={motion} />
@@ -212,77 +251,87 @@ export function RadarTab({ active }: { active: boolean }) {
 
 /* ---------------- גשם אצלי ---------------- */
 
-function MyRain({ place, setPlace, steps, series, nowIdx, motion }: { place: RainPlace; setPlace: (p: RainPlace) => void; steps: Step[]; series: (number | null)[]; nowIdx: number; motion: Motion | null | undefined }) {
+type RainStatus = { head: string; sub: string; tone: "rain" | "soon" | "dry" | "wait"; arriveIdx: number; passIdx: number };
+
+function rainStatus(place: RainPlace, steps: Step[], series: (number | null)[], nowIdx: number, motion: Motion | null | undefined): RainStatus {
   const nowV = series[nowIdx] ?? null;
   // מתי הגשם יגיע ומתי יחלוף — תנועה ליניארית של ענני הגשם בשעה הקרובה
   const w = nowV == null ? null : rainWindow(nowV, motion ? series.slice(nowIdx + 1).map((v) => v ?? 0) : []);
   const at = (min: number) => steps[nowIdx + min / FRAME_MINUTES]?.label;
-  let head: string, sub: string, tone: "rain" | "soon" | "dry" | "wait";
+  let head: string, sub: string, tone: RainStatus["tone"];
   if (!w) { head = "טוען…"; sub = ""; tone = "wait"; }
   else if (w.state === "raining") {
     head = `יורד גשם עכשיו ב${place.name}`;
-    sub = `כ-${fmtMm(nowV!)} מ״מ/שעה · ${!motion ? (motion === undefined ? "מחשב מתי יחלוף…" : "אין תחזית לשעה הקרובה") : w.endsIn != null ? `צפוי לחלוף בעוד כ-${w.endsIn} דק׳ (${at(w.endsIn)})` : "צפוי להימשך גם בשעה הקרובה"}`;
+    sub = `כ-${fmtMm(nowV!)} מ״מ/שעה · ${!motion ? (motion === undefined ? "מחשב מתי יחלוף…" : "אין תחזית לשעה הקרובה") : w.endsIn != null ? `יחלוף בעוד כ-${w.endsIn} דק׳ (${at(w.endsIn)})` : "צפוי להימשך גם בשעה הקרובה"}`;
     tone = "rain";
   } else if (w.state === "coming") {
     head = `גשם צפוי ב${place.name} בעוד כ-${w.startsIn} דק׳`;
-    sub = `בסביבות ${at(w.startsIn)}, עד ${fmtMm(w.peak)} מ״מ/שעה · ${w.endsIn != null ? `צפוי לחלוף בעוד כ-${w.endsIn} דק׳ (${at(w.endsIn)})` : "ולא צפוי לחלוף בשעה הקרובה"}`;
+    sub = `מגיע ב-${at(w.startsIn)} · עד ${fmtMm(w.peak)} מ״מ/שעה · ${w.endsIn != null ? `יחלוף ב-${at(w.endsIn)}` : "לא יחלוף בשעה הקרובה"}`;
     tone = "soon";
   } else {
     head = `אין גשם עכשיו ב${place.name}`;
     sub = motion ? "ולא צפוי גשם בשעה הקרובה לפי תנועת העננים" : motion === undefined ? "מחשב את התחזית לשעה הקרובה…" : "אין מספיק גשם חזק לחישוב תנועה — אין תחזית לשעה הקרובה";
     tone = motion === undefined ? "wait" : "dry";
   }
-  // סימון על הגרף: הצעד שבו הגשם מגיע והצעד שבו חולף
-  const arriveIdx = w?.state === "coming" ? nowIdx + w.startsIn / FRAME_MINUTES : -1;
-  const passIdx = w && w.state !== "dry" && w.endsIn != null ? nowIdx + w.endsIn / FRAME_MINUTES : -1;
-  const max = Math.max(1, ...series.map((v) => v ?? 0));
+  return {
+    head, sub, tone,
+    arriveIdx: w?.state === "coming" ? nowIdx + w.startsIn / FRAME_MINUTES : -1,
+    passIdx: w && w.state !== "dry" && w.endsIn != null ? nowIdx + w.endsIn / FRAME_MINUTES : -1,
+  };
+}
 
+/** שורת "גשם אצלי": האם יורד, מתי יגיע ומתי יחלוף */
+function RainStatusLine({ rs }: { rs: RainStatus }) {
   return (
-    <section className="relative isolate overflow-hidden rounded-[var(--radius-card)] bg-gradient-to-br from-navy via-royal to-royal-2 p-4 text-white shadow-[0_18px_40px_-20px_rgba(19,48,110,0.8)]">
-      <div className="maccabi-stripes absolute inset-0 -z-10 opacity-50" />
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[13px] font-semibold text-white/75">גשם אצלי · שעה אחורה ושעה קדימה</p>
-        <PlacePicker value={place} onChange={setPlace} dark />
+    <div className="flex items-center gap-2.5 px-3 pb-2">
+      <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${rs.tone === "rain" ? "bg-[#01d31c]/25" : rs.tone === "soon" ? "bg-gold/30" : "bg-white/12"}`} aria-hidden>
+        <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke={rs.tone === "soon" ? "#ffd23f" : "white"} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M7 15h10a4 4 0 0 0 .6-8A6 6 0 0 0 6 6.5 4.3 4.3 0 0 0 7 15z" />
+          {rs.tone !== "dry" && <path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3" />}
+        </svg>
+      </span>
+      <div className="min-w-0" aria-live="polite">
+        <p className="text-[16px] font-black leading-tight">{rs.head}</p>
+        {rs.sub && <p className="text-[12px] leading-snug text-white/75">{rs.sub}</p>}
       </div>
-      <div className="mt-2 flex items-start gap-3">
-        <span className={`mt-1 grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${tone === "rain" ? "bg-[#01d31c]/25" : tone === "soon" ? "bg-gold/30" : "bg-white/12"}`} aria-hidden>
-          <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke={tone === "soon" ? "#ffd23f" : "white"} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M7 15h10a4 4 0 0 0 .6-8A6 6 0 0 0 6 6.5 4.3 4.3 0 0 0 7 15z" />
-            {tone !== "dry" && <path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3" />}
-          </svg>
-        </span>
-        <div className="min-w-0">
-          <h2 className="text-[21px] font-black leading-tight">{head}</h2>
-          {sub && <p className="mt-0.5 text-[13px] text-white/80">{sub}</p>}
-        </div>
+    </div>
+  );
+}
+
+/** עוצמת הגשם בנקודה לאורך הזמן — עמודה לכל צעד בציר, מעל המחוון */
+function RainBars({ rs, steps, series, nowIdx, cur }: { rs: RainStatus; steps: Step[]; series: (number | null)[]; nowIdx: number; cur: number }) {
+  if (!steps.length) return null;
+  const max = Math.max(1, ...series.map((v) => v ?? 0));
+  const { arriveIdx: a, passIdx: p } = rs;
+  // מגיע וחולף קרובים — תווית אחת, כדי שלא יעלו זו על זו
+  const marks: { i: number; text: string; gold: boolean }[] =
+    a >= 0 && p >= 0 && p - a < 5 ? [{ i: a, text: `מגיע ${steps[a]?.label} · חולף ${steps[p]?.label}`, gold: true }]
+    : [...(a >= 0 ? [{ i: a, text: `מגיע ${steps[a]?.label}`, gold: true }] : []), ...(p >= 0 ? [{ i: p, text: `חולף ${steps[p]?.label}`, gold: false }] : [])];
+  return (
+    <div>
+      <div dir="ltr" className="relative h-4 text-[10px] font-bold">
+        {marks.map((m) => {
+          const pos = ((m.i + 0.5) / steps.length) * 100;
+          // תווית ליד הקצה נצמדת פנימה כדי לא לחרוג מהכרטיס
+          const shift = pos > 80 ? "-translate-x-full" : pos < 20 ? "" : "-translate-x-1/2";
+          return (
+            <span key={m.text} className={`absolute top-0 ${shift} whitespace-nowrap rounded px-1 leading-4 ${m.gold ? "bg-gold text-navy" : "bg-white/90 text-navy"}`} style={{ left: `${pos}%` }}>
+              {m.text}
+            </span>
+          );
+        })}
       </div>
-      {/* עוצמת הגשם בנקודה לאורך הזמן */}
-      {steps.length > 0 && (
-        <div className="mt-3">
-          <div dir="ltr" className="relative flex h-6 items-end text-[10.5px] font-bold">
-            {[[arriveIdx, "מגיע"], [passIdx, "חולף"]].map(([i, t]) => (Number(i) >= 0 ? (
-              <span key={String(t)} className={`absolute -translate-x-1/2 whitespace-nowrap rounded px-1 ${t === "מגיע" ? "bg-gold text-navy" : "bg-white/90 text-navy"}`} style={{ left: `${((Number(i) + 0.5) / steps.length) * 100}%` }}>
-                {t} {steps[Number(i)]?.label}
-              </span>
-            ) : null))}
-          </div>
-          <div dir="ltr" className="mt-0.5 flex h-14 items-end gap-[2px]">
-            {steps.map((s, i) => {
-              const v = series[i] ?? 0;
-              const h = v > 0 ? Math.max(10, (Math.log1p(v) / Math.log1p(max)) * 100) : 4;
-              return (
-                <span key={`${s.label}-${i}`} title={`${s.label}: ${v ? `${fmtMm(v)} מ״מ/שעה` : "ללא גשם"}`} className={`flex-1 rounded-t-[3px] ${s.kind === "fc" ? "opacity-80" : ""} ${i === nowIdx || i === arriveIdx || i === passIdx ? "outline outline-2 outline-gold" : ""}`} style={{ height: `${h}%`, background: v > 0 ? rainColor(v) : "rgb(255 255 255 / 0.18)" }} />
-              );
-            })}
-          </div>
-          <div dir="ltr" className="mt-1 flex justify-between text-[11px] text-white/65">
-            <span className="tabular">{steps[0]?.label}</span>
-            <span className="font-bold text-white">עכשיו</span>
-            <span className="tabular text-gold">{steps.length > nowIdx + 1 ? steps.at(-1)?.label : ""}</span>
-          </div>
-        </div>
-      )}
-    </section>
+      <div dir="ltr" className="mt-0.5 flex h-8 items-end gap-[2px]" aria-label="עוצמת הגשם בנקודה שנבחרה, שעה אחורה ושעה קדימה">
+        {steps.map((s, i) => {
+          const v = series[i] ?? 0;
+          const h = v > 0 ? Math.max(14, (Math.log1p(v) / Math.log1p(max)) * 100) : 8;
+          const mark = i === nowIdx || i === rs.arriveIdx || i === rs.passIdx;
+          return (
+            <span key={`${s.label}-${i}`} title={`${s.label}: ${v ? `${fmtMm(v)} מ״מ/שעה` : "ללא גשם"}`} className={`flex-1 rounded-t-[3px] ${s.kind === "fc" ? "opacity-80" : ""} ${mark ? "outline outline-2 outline-gold" : ""} ${i === cur ? "ring-2 ring-white" : ""}`} style={{ height: `${h}%`, background: v > 0 ? rainColor(v) : "rgb(255 255 255 / 0.18)" }} />
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -330,9 +379,9 @@ function MotionCard({ motion }: { motion: Motion | null | undefined }) {
 
 function Legend() {
   return (
-    <div className="border-t border-white/10 px-3 py-2.5">
-      <p className="mb-1.5 text-[11.5px] font-semibold text-white/65">עוצמת גשם (מ״מ/שעה)</p>
-      <div dir="ltr" className="flex overflow-hidden rounded-md">
+    <div className="flex items-center gap-2 border-t border-white/10 px-3 py-2">
+      <p className="shrink-0 text-[11px] font-semibold leading-tight text-white/65">עוצמה<br />מ״מ/שעה</p>
+      <div dir="ltr" className="flex flex-1 overflow-hidden rounded-md">
         {RAIN_SCALE.map((c) => (
           <span key={c.mm} className="flex-1 py-1 text-center text-[9.5px] font-bold leading-none" style={{ background: c.color, color: c.mm >= 9 && c.mm <= 30 ? "#13306e" : "white" }}>{c.mm}</span>
         ))}

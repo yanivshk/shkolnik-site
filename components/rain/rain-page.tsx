@@ -29,16 +29,13 @@ export function RainPage() {
 
   return (
     <div>
-      <div role="tablist" aria-label="תצוגה" className="sticky z-30 mb-3 grid grid-cols-3 gap-1.5 rounded-2xl border border-royal/10 bg-white/90 p-1.5 shadow-[0_12px_30px_-20px_rgba(19,48,110,.6)] backdrop-blur" style={{ top: "calc(8px + env(safe-area-inset-top, 0px))" }}>
+      <div role="tablist" aria-label="תצוגה" className="sticky z-30 mb-2 grid grid-cols-3 gap-1 rounded-2xl border border-royal/10 bg-white/90 p-1 shadow-[0_12px_30px_-20px_rgba(19,48,110,.6)] backdrop-blur" style={{ top: "calc(8px + env(safe-area-inset-top, 0px))" }}>
         {TABS.map((t) => {
           const on = t.key === tab;
           return (
-            <button key={t.key} role="tab" type="button" aria-selected={on} onClick={() => go(t.key)} className={`relative isolate flex items-center justify-center gap-1.5 overflow-hidden rounded-xl px-1.5 py-2 transition-all ${on ? "bg-gradient-to-br from-navy via-royal to-royal-2 text-white shadow-[0_8px_20px_-10px_rgba(19,48,110,.9)]" : "text-navy hover:bg-royal/[0.05]"}`}>
-              <svg viewBox="0 0 24 24" className={`h-5 w-5 shrink-0 ${on ? "text-gold" : "text-royal"}`} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={t.icon} /></svg>
-              <span className="text-right leading-tight">
-                <span className="block text-[14.5px] font-extrabold">{t.label}</span>
-                <span className={`block text-[10.5px] font-semibold ${on ? "text-white/75" : "text-muted"}`}>{t.sub}</span>
-              </span>
+            <button key={t.key} role="tab" type="button" aria-selected={on} title={t.sub} onClick={() => go(t.key)} className={`relative isolate flex items-center justify-center gap-1.5 overflow-hidden rounded-xl px-1.5 py-1.5 transition-all ${on ? "bg-gradient-to-br from-navy via-royal to-royal-2 text-white shadow-[0_8px_20px_-10px_rgba(19,48,110,.9)]" : "text-navy hover:bg-royal/[0.05]"}`}>
+              <svg viewBox="0 0 24 24" className={`h-4 w-4 shrink-0 ${on ? "text-gold" : "text-royal"}`} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={t.icon} /></svg>
+              <span className="text-[14px] font-extrabold leading-tight">{t.label}</span>
             </button>
           );
         })}
