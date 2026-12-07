@@ -10,6 +10,7 @@ export const MENU = [
   { href: "/sports-tables", label: "טבלאות ספורט" },
   { href: "/funds", label: "קרנות השתלמות" },
   { href: "/pension", label: "פנסיה - ביטוח מנהלים" },
+  { href: "/shopping", label: "קניות" },
   { href: "/ai-tools", label: "כלי AI" },
   { href: "/support-tools", label: "כלי תמיכה" },
   { href: "/articles", label: "מאמרים" },
