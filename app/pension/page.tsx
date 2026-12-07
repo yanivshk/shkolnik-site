@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageOpenGraph } from "@/lib/share";
 import { SubPage } from "@/components/subpage";
 import { PensionExplorer } from "@/components/pension";
 import { periodLabel } from "@/lib/format";
@@ -9,6 +10,7 @@ export const metadata: Metadata = {
   title: "פנסיה - ביטוח מנהלים",
   description: "קרנות פנסיה וביטוח מנהלים: תשואות כל החברות והמסלולים, ודירוג מול מסלולים דומים — לפי נתוני פנסיה-נט וביטוח-נט של משרד האוצר.",
   alternates: { canonical: "/pension" },
+  openGraph: pageOpenGraph("פנסיה - ביטוח מנהלים", "/pension"),
 };
 
 // הנתונים מתעדכנים פעם בחודש — בדיקה כל 6 שעות מספיקה

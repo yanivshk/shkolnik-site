@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageOpenGraph } from "@/lib/share";
 import { SubPage } from "@/components/subpage";
 import { FundsExplorer } from "@/components/funds";
 import { periodLabel } from "@/lib/format";
@@ -9,6 +10,7 @@ export const metadata: Metadata = {
   title: "קרנות השתלמות",
   description: "קרנות השתלמות: חיפוש לפי חברה ומסלול, סיכום תשואות ודירוג מול מסלולים דומים — לפי נתוני גמל-נט של משרד האוצר.",
   alternates: { canonical: "/funds" },
+  openGraph: pageOpenGraph("קרנות השתלמות", "/funds"),
 };
 
 // הנתונים מתעדכנים פעם בחודש — בדיקה כל 6 שעות מספיקה

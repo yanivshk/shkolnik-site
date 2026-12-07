@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { MENU } from "@/components/site-menu";
+import { shareTitle } from "@/lib/share";
 
-/** כפתור שיתוף: משתף את הקישור לדף הנוכחי (חלון השיתוף של הטלפון), ובמחשב מעתיק אותו */
+/** כפתור שיתוף: משתף את הקישור לדף הנוכחי עם הטקסט "יניב שקולניק | שם הדף" (חלון השיתוף של הטלפון), ובמחשב מעתיק אותם */
 export function ShareButton({ className = "h-9 w-9" }: { className?: string }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -13,11 +15,13 @@ export function ShareButton({ className = "h-9 w-9" }: { className?: string }) {
 
   const share = async () => {
     const url = location.href.split("#")[0];
-    const title = document.title;
+    // "יניב שקולניק | שם הדף" — שם הדף כמו בתפריט, ואם אינו בתפריט: מכותרת הלשונית
+    const page = location.pathname === "/" ? null : MENU.find((m) => m.href === location.pathname)?.label ?? document.title.split(" | ")[0];
+    const text = shareTitle(page);
     if (navigator.share) {
-      try { await navigator.share({ title, url }); return; } catch (e) { if ((e as Error).name === "AbortError") return; }
+      try { await navigator.share({ title: text, text, url }); return; } catch (e) { if ((e as Error).name === "AbortError") return; }
     }
-    try { await navigator.clipboard.writeText(url); setCopied(true); } catch { window.prompt("העתיקו את הקישור:", url); }
+    try { await navigator.clipboard.writeText(`${text}\n${url}`); setCopied(true); } catch { window.prompt(text, url); }
   };
 
   return (
