@@ -92,8 +92,8 @@ export function ProductPicker({ item, city, mode, onPick, onClose }: { item: Com
 /* ---------------- השוואה ---------------- */
 
 type Line = { total: number; unit: number; promo: string | null } | null;
-type Result = { chain: string; chainName: string; color: string; branch: string; total: number; missing: string[]; lines: Record<string, Line> };
-type CompareResp = { at: string; failed: string[]; results: Result[] };
+type Result = { chain: string; chainName: string; color: string; branch: string; fileAt: string; total: number; missing: string[]; lines: Record<string, Line> };
+type CompareResp = { maxAgeH: number; oldest: string | null; newest: string | null; failed: string[]; stale: string[]; invalid: string[]; results: Result[] };
 
 function Dot({ c }: { c: string }) { return <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: c }} />; }
 
@@ -184,6 +184,7 @@ export function GroceryCompare({ items, city, setCity, mode, setMode, onPickProd
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-x-1.5 text-[16px] font-extrabold text-ink"><Dot c={r.color} />{r.chainName} <span className="text-[12px] font-semibold text-muted">{r.branch}</span></p>
                   <p className={`text-[12px] ${r.missing.length ? "text-down" : "text-up"}`}>{r.missing.length ? `חסר: ${r.missing.map((c) => nameOf.get(c) ?? c).join(", ")} · המחיר לא כולל אותו` : "כל המוצרים נמצאים"}</p>
+                  <p className="text-[11px] text-faint">מחירים מ-{fmtAt(r.fileAt)}</p>
                 </div>
                 <div className="shrink-0 text-left">
                   <p className="tabular text-[17px] font-black text-navy">{ils(r.total)}</p>
@@ -232,10 +233,12 @@ export function GroceryCompare({ items, city, setCity, mode, setMode, onPickProd
             </div>
           )}
           <p className="mt-3 rounded-xl bg-gold-soft/60 px-3 py-2 text-[11.5px] leading-relaxed text-ink/80">
-            מחירים מקבצי המחירים הרשמיים של הרשתות (חוק המזון — שקיפות מחירים){data?.at ? `, נבדקו ${fmtAt(data.at)}` : ""}. כולל מבצעים לכלל הלקוחות שאפשר לחשב בוודאות, בלי מבצעי מועדון וקופונים. לכל רשת מוצג הסניף הזול שלה בעיר. ירקות ופירות — מחיר לק״ג. מוצר שאין בסופר מסומן „חסר“, והסכום של אותו סופר לא כולל אותו.
+            מחירים מקבצי המחירים הרשמיים של הרשתות (חוק המזון — שקיפות מחירים){data?.oldest && data.newest ? `, קבצים מ-${fmtAt(data.oldest)}${data.oldest.slice(0, 16) !== data.newest.slice(0, 16) ? ` עד ${fmtAt(data.newest)}` : ""}` : ""}. סניף שקובץ המחירים שלו ישן מ-{data?.maxAgeH ?? 48} שעות לא נכלל, וכל חישוב נבדק אוטומטית (סכום השורות, ומבצע לא מייקר). כולל מבצעים לכלל הלקוחות שאפשר לחשב בוודאות, בלי מבצעי מועדון וקופונים. לכל רשת מוצג הסניף הזול שלה בעיר. ירקות ופירות — מחיר לק״ג. מוצר שאין בסופר מסומן „חסר“, והסכום של אותו סופר לא כולל אותו.
             {mode === "online" ? " באונליין: המחיר בלי דמי משלוח." : ""}
             {" "}לא נכללות: ויקטורי, קרפור (מגה), יינות ביתן, חצי חינם וסופר-פארם — האתרים שלהן לא מאפשרים גישה.
             {data?.failed.length ? ` לא זמינים כרגע: ${data.failed.join(", ")}.` : ""}
+            {data?.stale.length ? ` לא עודכנו מעל ${data.maxAgeH} שעות (לא נכללו): ${data.stale.join(", ")}.` : ""}
+            {data?.invalid.length ? ` נפסלו בבדיקה האוטומטית: ${data.invalid.join(", ")}.` : ""}
           </p>
         </div>
       ) : data ? (

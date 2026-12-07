@@ -35,8 +35,24 @@ const blocks = (xml: string, name: string): string[] => xml.match(new RegExp(`<$
 /** שם לתצוגה וחיפוש: רווחים אחידים */
 export const cleanName = (s: string) => s.replace(/\s+/g, " ").trim();
 
-/** מפתח למוצר במשקל (ירקות, פירות): לכל רשת קוד פנימי אחר, ולכן משווים לפי שם */
-export const weightedKey = (name: string) => "w:" + cleanName(name).replace(/["'״׳.,()\-]/g, "").replace(/\s*(במשקל|תפזורת|שקיל|ארוז|לק"ג|ק"ג|קג)\s*/g, " ").trim();
+/** רבים → יחיד, כדי ש"עגבניות" ו"עגבניה" יהיו אותו מוצר (רק שמות מוכרים — לא כלל כללי שעלול לאחד מוצרים שונים) */
+const PLURALS: Record<string, string> = {
+  עגבניות: "עגבניה", מלפפונים: "מלפפון", בננות: "בננה", תפוחים: "תפוח", תפוזים: "תפוז", לימונים: "לימון", בצלים: "בצל", גזרים: "גזר",
+  פלפלים: "פלפל", קישואים: "קישוא", חצילים: "חציל", אגסים: "אגס", אפרסקים: "אפרסק", שזיפים: "שזיף", קלמנטינות: "קלמנטינה", אשכוליות: "אשכולית",
+  אבטיחים: "אבטיח", מלונים: "מלון", רימונים: "רימון", אפרסמונים: "אפרסמון", קיווים: "קיווי", תמרים: "תמר", שומים: "שום", צנוניות: "צנונית",
+  סלקים: "סלק", כרובים: "כרוב", חסות: "חסה", פטריות: "פטריה", מנגו: "מנגו", אבוקדו: "אבוקדו", ענבים: "ענבים", תותים: "תות", נקטרינות: "נקטרינה",
+  עגבנית: "עגבניה", עגבנייה: "עגבניה", "פטרייה": "פטריה",
+};
+/** מילים שלא משנות את המוצר: אופן מכירה ודרגות גודל ("55", "65") */
+const NOISE = new Set(["במשקל", "תפזורת", "שקיל", "ארוז", "ארוזה", "ארוזים", "ארוזות", "לקג", "קג", "בתפזורת", "מובחר", "מובחרים", "סוג", "א", "טרי", "טריים", "טריה"]);
+
+/** מפתח למוצר במשקל (ירקות, פירות): לכל רשת קוד פנימי אחר, ולכן משווים לפי שם מנורמל */
+export const weightedKey = (name: string) => {
+  const words = cleanName(name).replace(/["'״׳.,()*\-/]/g, " ").split(/\s+/).filter(Boolean)
+    .map((w) => PLURALS[w] ?? w)
+    .filter((w) => !NOISE.has(w) && !/^\d{1,3}$/.test(w));
+  return "w:" + words.join(" ");
+};
 
 export type StoreItems = {
   /** קוד מוצר (ברקוד, או w:שם למוצר במשקל) */
@@ -62,6 +78,20 @@ export function parsePrices(xml: string): StoreItems {
     out.codes.push(key); out.names.push(name); out.prices.push(Math.round(price * 100) / 100);
   }
   return out;
+}
+
+/** מועד הקובץ לפי השם: "...-20261207-004032.gz" או "...-202612070510.xml" (שעון ישראל) → ISO עם אזור הזמן, או null */
+export function fileTime(name: string): string | null {
+  const m = name.match(/-(20\d{6})-?(\d{4})(?:\d{2})?(?:\.|$)/);
+  if (!m) return null;
+  const [d, t] = [m[1], m[2]];
+  const local = `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}T${t.slice(0, 2)}:${t.slice(2, 4)}:00`;
+  // היסט שעון ישראל לאותו תאריך (+02:00 חורף / +03:00 קיץ)
+  const guess = new Date(`${local}Z`);
+  const off = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Jerusalem", timeZoneName: "shortOffset" }).formatToParts(guess).find((p) => p.type === "timeZoneName")?.value ?? "GMT+2";
+  const h = Number(off.replace("GMT", "")) || 2;
+  const iso = new Date(`${local}+0${h}:00`);
+  return Number.isNaN(iso.getTime()) ? null : iso.toISOString();
 }
 
 /* ---------------- מבצעים ---------------- */
@@ -162,6 +192,26 @@ export function rankChains(results: StoreResult[]): StoreResult[] {
     if (!cur || r.missing.length < cur.missing.length || (r.missing.length === cur.missing.length && r.total < cur.total)) byChain.set(r.ref.chain, r);
   }
   return [...byChain.values()].filter((r) => r.missing.length < Object.keys(r.lines).length).sort((a, b) => a.total - b.total);
+}
+
+/**
+ * בדיקה עצמית לכל תוצאה: הסכום שווה לסכום השורות, אף שורה לא יקרה מהמחיר הרגיל (מבצע לא מייקר),
+ * ומוצר חסר באמת חסר. תוצאה שנכשלת — לא מוצגת.
+ */
+export function verifyResult(r: StoreResult, basket: BasketItem[]): string[] {
+  const errs: string[] = [];
+  let sum = 0;
+  for (const it of basket) {
+    const l = r.lines[it.code];
+    if (l === undefined) { errs.push(`שורה חסרה ${it.code}`); continue; }
+    if (l === null) { if (!r.missing.includes(it.code)) errs.push(`חסר לא מסומן ${it.code}`); continue; }
+    if (!(l.total > 0) || !(l.unit > 0)) errs.push(`מחיר לא תקין ${it.code}`);
+    if (l.total > l.unit * it.qty + 0.005) errs.push(`מבצע מייקר ${it.code}`);
+    if (!l.promo && Math.abs(l.total - Math.round(l.unit * it.qty * 100) / 100) > 0.005) errs.push(`מחיר שורה שגוי ${it.code}`);
+    sum += l.total;
+  }
+  if (Math.abs(Math.round(sum * 100) / 100 - r.total) > 0.005) errs.push(`סכום ${r.total} ≠ ${Math.round(sum * 100) / 100}`);
+  return errs;
 }
 
 /* ---------------- חיפוש מוצר ---------------- */
