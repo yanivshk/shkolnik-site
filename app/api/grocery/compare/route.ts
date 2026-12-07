@@ -1,7 +1,8 @@
 import { chainInfo, CITIES, loadStores, storesFor, type City, type Mode } from "@/lib/grocery";
 import { priceBasket, rankChains, type BasketItem } from "@/lib/grocery-core";
 
-export const maxDuration = 60;
+// בפעם הראשונה בכל 6 שעות מורידים את קבצי כל הסניפים בעיר (עד ~27) — יכול לקחת יותר מדקה
+export const maxDuration = 300;
 
 /** POST /api/grocery/compare { city, mode, items: [{ code, qty }] } — מחיר הסל בכל רשת (הסניף הזול שלה בעיר), מהזול ליקר */
 export async function POST(req: Request) {
