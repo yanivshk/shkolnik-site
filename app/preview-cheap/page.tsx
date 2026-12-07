@@ -28,15 +28,8 @@ const ils = (n: number) => `₪${n.toFixed(2)}`;
 const total = (k: string) => ROWS.reduce((s, r) => s + (r.p[k] ?? 0) * r.qty, 0);
 const missing = (k: string) => ROWS.filter((r) => r.p[k] == null).map((r) => r.name);
 const cheapestIn = (r: Row) => Math.min(...STORES.map((s) => r.p[s.key] ?? Infinity));
-// השוואה הוגנת: מוצר שחסר בסופר נספר לפי המחיר הזול שלו בסופר אחר (״כולל השלמה״)
-const fill = (k: string) => ROWS.reduce((s, r) => s + (r.p[k] == null ? cheapestIn(r) * r.qty : 0), 0);
-const ranked = [...STORES].map((s) => ({ ...s, own: total(s.key), total: total(s.key) + fill(s.key), missing: missing(s.key) })).sort((a, b) => a.total - b.total);
-// פיצול לשני סופרים: כל מוצר בזול מבין השניים
-const pairs = STORES.flatMap((a, i) => STORES.slice(i + 1).map((b) => {
-  const parts = ROWS.map((r) => { const pa = r.p[a.key] ?? Infinity, pb = r.p[b.key] ?? Infinity; return pa <= pb ? { r, s: a, v: pa } : { r, s: b, v: pb }; });
-  return { a, b, total: parts.reduce((s, x) => s + (Number.isFinite(x.v) ? x.v * x.r.qty : 0), 0), missing: parts.filter((x) => !Number.isFinite(x.v)).length, parts };
-})).sort((x, y) => x.missing - y.missing || x.total - y.total);
-const split = pairs[0];
+// סל אחד מסופר אחד: מוצר שאין בסופר — מסומן "חסר", והמחיר לא כולל אותו
+const ranked = [...STORES].map((s) => ({ ...s, total: total(s.key), missing: missing(s.key) })).sort((a, b) => a.total - b.total);
 const best = ranked[0], worst = ranked[ranked.length - 1];
 
 function Controls() {
@@ -82,7 +75,7 @@ function Matrix() {
           })}
           <tr className="border-t-2 border-royal/20 bg-gold-soft/50">
             <td className="px-2 py-2 font-extrabold text-navy">סה״כ</td>
-            {ranked.map((s) => <td key={s.key} className={`tabular px-1.5 py-2 text-center font-black ${s.key === best.key ? "text-up" : "text-navy"}`}>{s.total.toFixed(2)}{s.missing.length > 0 && <span className="block text-[10px] font-semibold text-muted">כולל השלמה</span>}</td>)}
+            {ranked.map((s) => <td key={s.key} className={`tabular px-1.5 py-2 text-center font-black ${s.key === best.key ? "text-up" : "text-navy"}`}>{s.total.toFixed(2)}{s.missing.length > 0 && <span className="block text-[10px] font-semibold text-down">חסר {s.missing.length}</span>}</td>)}
           </tr>
         </tbody>
       </table>
@@ -90,30 +83,11 @@ function Matrix() {
   );
 }
 
-function SplitCard() {
-  const saving = best.total - split.total;
-  return (
-    <section className="rounded-[var(--radius-card)] border border-gold/60 bg-gold-soft/40 p-3">
-      <p className="text-[13px] font-bold text-gold-deep">פיצול לשני סופרים</p>
-      <p className="mt-0.5 text-[17px] font-black text-navy">{split.a.chain} + {split.b.chain}: {ils(split.total)}</p>
-      <p className="text-[13px] text-ink/80">{saving > 0.005 ? `חוסך עוד ${ils(saving)} מול קנייה רק ב${best.chain}` : "לא זול יותר מסופר אחד"}{split.missing === 0 ? " · כל המוצרים נמצאים" : ""}</p>
-      <div className="mt-2 grid grid-cols-2 gap-2 text-[12.5px]">
-        {[split.a, split.b].map((s) => (
-          <div key={s.key} className="rounded-xl bg-white p-2">
-            <p className="mb-1 flex items-center gap-1 font-extrabold text-navy"><Dot c={s.color} />{s.chain}</p>
-            <ul className="space-y-0.5 text-ink/85">{split.parts.filter((x) => x.s.key === s.key).map((x) => <li key={x.r.name} className="truncate">{x.r.name}</li>)}</ul>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 function Note() {
-  return <p className="mt-3 rounded-xl bg-gold-soft/60 px-3 py-2 text-[11.5px] leading-relaxed text-ink/80">מחירים מקבצי המחירים הרשמיים של הרשתות (חוק שקיפות המחירים). בגרסה הסופית: כולל מבצעים לכלל הלקוחות, בלי מבצעי מועדון. בהדמיה: מחירים רגילים של היום, בלי מבצעים. ירקות ופירות — מחיר לק״ג. מוצר שחסר בסופר נספר במחיר הזול שלו בסופר אחר.</p>;
+  return <p className="mt-3 rounded-xl bg-gold-soft/60 px-3 py-2 text-[11.5px] leading-relaxed text-ink/80">מחירים מקבצי המחירים הרשמיים של הרשתות (חוק שקיפות המחירים). בגרסה הסופית: כולל מבצעים לכלל הלקוחות, בלי מבצעי מועדון. בהדמיה: מחירים רגילים של היום, בלי מבצעים. ירקות ופירות — מחיר לק״ג. מוצר שאין בסופר מסומן „חסר“, והסכום של אותו סופר לא כולל אותו.</p>;
 }
 
-/* דוגמא 1: כרטיס המנצח, דירוג, פיצול, ופירוט בלחיצה */
+/* דוגמא 1: כרטיס המנצח, דירוג, ופירוט בלחיצה */
 function V1() {
   const [open, setOpen] = useState(true);
   return (
@@ -124,7 +98,7 @@ function V1() {
         <p className="text-[13px] font-semibold text-white/75">הכי זול לרשימה שלך ({ROWS.length} מוצרים)</p>
         <p className="mt-1 flex items-center gap-2 text-[24px] font-black leading-tight"><Dot c={best.color} />{best.chain} <span className="text-[14px] font-semibold text-white/75">{best.branch}</span></p>
         <p className="tabular mt-1 text-[34px] font-black leading-none text-gold">{ils(best.total)}</p>
-        <p className="mt-1.5 text-[13px] text-white/85">חוסך {ils(worst.total - best.total)} מול {worst.chain}{best.missing.length ? ` · חסר: ${best.missing.join(", ")}` : " · כל המוצרים נמצאים"}</p>
+        <p className="mt-1.5 text-[13px] text-white/85">חוסך {ils(worst.total - best.total)} מול {worst.chain}{best.missing.length ? ` · חסר: ${best.missing.join(", ")} (לא כלול במחיר)` : " · כל המוצרים נמצאים"}</p>
       </section>
       <h2 className="mb-2 mt-5 text-[18px] font-extrabold text-navy">כל הסופרים</h2>
       <ol className="space-y-2">
@@ -133,7 +107,7 @@ function V1() {
             <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-[15px] font-black ${i === 0 ? "bg-gold text-navy" : "bg-royal/[0.07] text-royal"}`}>{i + 1}</span>
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-1.5 text-[16px] font-extrabold text-ink"><Dot c={s.color} />{s.chain} <span className="text-[12px] font-semibold text-muted">{s.branch}</span></p>
-              <p className={`text-[12px] ${s.missing.length ? "text-down" : "text-up"}`}>{s.missing.length ? `חסר: ${s.missing.join(", ")} · כולל השלמה בסופר אחר` : "כל המוצרים נמצאים"}</p>
+              <p className={`text-[12px] ${s.missing.length ? "text-down" : "text-up"}`}>{s.missing.length ? `חסר: ${s.missing.join(", ")} · המחיר לא כולל אותו` : "כל המוצרים נמצאים"}</p>
             </div>
             <div className="text-left">
               <p className="tabular text-[17px] font-black text-navy">{ils(s.total)}</p>
@@ -142,7 +116,6 @@ function V1() {
           </li>
         ))}
       </ol>
-      <div className="mt-4"><SplitCard /></div>
       <button type="button" onClick={() => setOpen((o) => !o)} className="mb-2 mt-5 flex w-full items-center justify-between text-[18px] font-extrabold text-navy">מחיר כל מוצר <span className="text-[13px] font-bold text-royal">{open ? "הסתרה ▲" : "הצגה ▼"}</span></button>
       {open && <Matrix />}
       <Note />
@@ -150,7 +123,7 @@ function V1() {
   );
 }
 
-/* דוגמא 2: טבלה קודם — מוצרים × סופרים, סה״כ בשורה התחתונה, ואז פיצול */
+/* דוגמא 2: טבלה קודם — מוצרים × סופרים, סה״כ בשורה התחתונה */
 function V2() {
   return (
     <div>
@@ -165,13 +138,12 @@ function V2() {
         ))}
       </div>
       <Matrix />
-      <div className="mt-4"><SplitCard /></div>
       <Note />
     </div>
   );
 }
 
-/* דוגמא 3: גרף עמודות אופקי של מחיר הסל, ואז פיצול ופירוט */
+/* דוגמא 3: גרף עמודות אופקי של מחיר הסל, ואז פירוט */
 function V3() {
   const max = Math.max(...ranked.map((s) => s.total));
   return (
@@ -187,13 +159,12 @@ function V3() {
                 <span className="tabular text-[16px] font-black text-navy">{ils(s.total)}</span>
               </div>
               <div className="h-3 overflow-hidden rounded-full bg-royal/[0.07]"><div className="h-full rounded-full" style={{ width: `${(s.total / max) * 100}%`, background: i === 0 ? "linear-gradient(90deg,#1f9a63,#41c48a)" : s.color + "cc" }} /></div>
-              {s.missing.length > 0 && <p className="mt-0.5 text-[11.5px] text-down">חסר: {s.missing.join(", ")} · כולל השלמה בסופר אחר</p>}
+              {s.missing.length > 0 && <p className="mt-0.5 text-[11.5px] text-down">חסר: {s.missing.join(", ")} · המחיר לא כולל אותו</p>}
             </div>
           ))}
         </div>
         <p className="mt-3 rounded-xl bg-up/10 px-3 py-2 text-[13.5px] font-bold text-up">חיסכון של {ils(worst.total - best.total)} אם קונים ב{best.chain} במקום ב{worst.chain}</p>
       </section>
-      <div className="mt-4"><SplitCard /></div>
       <h2 className="mb-2 mt-5 text-[18px] font-extrabold text-navy">מחיר כל מוצר</h2>
       <Matrix />
       <Note />
