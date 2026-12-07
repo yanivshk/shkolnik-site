@@ -172,6 +172,13 @@ export function RadarTab({ active }: { active: boolean }) {
   const age = latest ? Math.max(0, Math.round((now - Date.parse(latest.time)) / 60_000)) : null;
 
   const rs = rainStatus(place, steps, series, nowIdx, motion);
+  // נגיעה בכל מקום על הפס קופצת לזמן הזה, וגרירה ממשיכה גם מחוץ לעיגול (בטלפון המחוון המקורי מגיב רק לגרירת העיגול)
+  const seek = (e: React.PointerEvent<HTMLInputElement>) => {
+    if (steps.length < 2) return;
+    const r = e.currentTarget.getBoundingClientRect(), pad = 15; // חצי עיגול: קצות הפס
+    const t = Math.min(1, Math.max(0, (e.clientX - r.left - pad) / (r.width - pad * 2)));
+    userPicked.current = true; setPlaying(false); setIdx(Math.round(t * (steps.length - 1)));
+  };
   const timeline = (
     <div className="flex items-center gap-2 px-3 pb-2 pt-1.5">
         <button
@@ -189,9 +196,11 @@ export function RadarTab({ active }: { active: boolean }) {
             max={Math.max(0, steps.length - 1)}
             value={Math.max(0, idx)}
             onChange={(e) => { userPicked.current = true; setPlaying(false); setIdx(Number(e.target.value)); }}
+            onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); seek(e); }}
+            onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) seek(e); }}
             aria-label="בחירת זמן"
             dir="ltr"
-            className="rain-range mt-1 w-full"
+            className="rain-range -my-2 w-full"
             style={{ ["--now" as string]: `${steps.length > 1 ? (nowIdx / (steps.length - 1)) * 100 : 100}%` }}
           />
           <div dir="ltr" className="mt-0.5 flex justify-between text-[11px] text-white/60">
