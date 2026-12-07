@@ -1,6 +1,9 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
-import { decodeFile, parsePrices, parsePromos, type Promo, type StoreData, type StoreItems, type StoreRef } from "./grocery-core";
+import { decodeFile, fileTime, parsePrices, parsePromos, type Promo, type StoreData, type StoreItems, type StoreRef } from "./grocery-core";
+
+/** קובץ שהורד: התוכן + שם הקובץ (ממנו התאריך) */
+type Got = { text: string; name: string };
 
 /**
  * מחירי סופרמרקטים מקבצי השקיפות הרשמיים של הרשתות (חוק המזון).
@@ -72,11 +75,12 @@ const get = async (url: string, init: RequestInit = {}, ms = 30000) => {
 const bytes = async (r: Response) => new Uint8Array(await r.arrayBuffer());
 
 /** שופרסל: דף הקבצים לפי קטגוריה וסניף → קישור לקובץ העדכני */
-async function shufersalFile(cat: 2 | 4, store: string): Promise<string> {
+async function shufersalFile(cat: 2 | 4, store: string): Promise<Got> {
   const html = await (await get(`https://prices.shufersal.co.il/FileObject/UpdateCategory?catID=${cat}&storeId=${store}`)).text();
   const m = html.match(/href="(https:\/\/pricesprodpublic[^"]+)"/);
   if (!m) throw new Error(`shufersal ${cat}/${store}: no file`);
-  return decodeFile(await bytes(await get(m[1].replace(/&amp;/g, "&"), {}, 60000)));
+  const url = m[1].replace(/&amp;/g, "&");
+  return { text: decodeFile(await bytes(await get(url, {}, 60000))), name: url.split("?")[0].split("/").pop() ?? "" };
 }
 
 /** publishedprices: כניסה עם שם המשתמש הציבורי של הרשת (בלי סיסמה, כפי שהרשת מפרסמת), רשימת קבצים והורדה */
@@ -110,25 +114,25 @@ function cbSession(user: string): Promise<CbSession> {
   setTimeout(() => cbSessions.delete(user), 10 * 60_000);
   return p;
 }
-async function cerberusFile(user: string, kind: "PriceFull" | "PromoFull", store: string): Promise<string> {
+async function cerberusFile(user: string, kind: "PriceFull" | "PromoFull", store: string): Promise<Got> {
   const s = await cbSession(user);
   const sid = store.padStart(3, "0");
   const f = s.files.filter((n) => n.startsWith(kind) && new RegExp(`-${sid}-\\d{8,12}`).test(n)).sort().at(-1);
   if (!f) throw new Error(`${user} ${kind} ${store}: no file`);
-  return decodeFile(await bytes(await get(`${CB}/file/d/${f}`, { headers: { Cookie: s.cookie } }, 60000)));
+  return { text: decodeFile(await bytes(await get(`${CB}/file/d/${f}`, { headers: { Cookie: s.cookie } }, 60000))), name: f };
 }
 
 /** binaprojects: רשימת קבצים לפי סניף וסוג (4=PriceFull, 5=PromoFull) → קישור הורדה */
-async function binaFile(host: string, type: 4 | 5, store: string): Promise<string> {
+async function binaFile(host: string, type: 4 | 5, store: string): Promise<Got> {
   const B = `https://${host}.binaprojects.com`;
   const list = (await (await get(`${B}/MainIO_Hok.aspx`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: `WStore=${Number(store)}&WDate=&WFileType=${type}` })).json()) as { FileNm: string }[];
   const f = list.map((x) => x.FileNm).filter((n) => n.startsWith(type === 4 ? "PriceFull" : "PromoFull")).sort().at(-1);
   if (!f) throw new Error(`${host} ${type} ${store}: no file`);
   const d = (await (await get(`${B}/Download.aspx?FileNm=${f}`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "" })).json()) as { SPath: string }[];
-  return decodeFile(await bytes(await get(d[0].SPath, {}, 60000)));
+  return { text: decodeFile(await bytes(await get(d[0].SPath, {}, 60000))), name: f };
 }
 
-async function fetchStore(chain: Chain, store: string): Promise<{ prices: string; promos: string | null }> {
+async function fetchStore(chain: Chain, store: string): Promise<{ prices: Got; promos: Got | null }> {
   const s = chain.source;
   const pair = s.kind === "shufersal" ? [shufersalFile(2, store), shufersalFile(4, store)] : s.kind === "cerberus" ? [cerberusFile(s.user, "PriceFull", store), cerberusFile(s.user, "PromoFull", store)] : [binaFile(s.host, 4, store), binaFile(s.host, 5, store)];
   const [prices, promos] = await Promise.allSettled(pair);
@@ -138,7 +142,8 @@ async function fetchStore(chain: Chain, store: string): Promise<{ prices: string
 
 /* ---------------- מטמון ---------------- */
 
-type Packed = { at: string; items: StoreItems; promos: [string, Promo[]][] };
+/** fileAt: מועד קובץ המחירים לפי שמו (שעון ישראל, ISO) — לבדיקת עדכניות */
+type Packed = { at: string; fileAt: string | null; items: StoreItems; promos: [string, Promo[]][] };
 
 /** סניף אחד: מחירים + מבצעים, ארוז ונשמר במטמון 6 שעות. מבצע נשמר עם תאריך הסיום שלו ונבדק שוב בכל חישוב */
 const packedStore = unstable_cache(
@@ -146,18 +151,19 @@ const packedStore = unstable_cache(
     const chain = CHAIN.get(chainKey);
     if (!chain) throw new Error("unknown chain");
     const f = await fetchStore(chain, store);
-    const items = parsePrices(f.prices);
+    const items = parsePrices(f.prices.text);
     if (items.codes.length < 50) throw new Error(`${chainKey} ${store}: only ${items.codes.length} items`);
     const known = new Set(items.codes);
-    const promos = f.promos ? [...parsePromos(f.promos)].filter(([c]) => known.has(c)) : [];
-    return { at: new Date().toISOString(), items, promos };
+    const promos = f.promos ? [...parsePromos(f.promos.text)].filter(([c]) => known.has(c)) : [];
+    return { at: new Date().toISOString(), fileAt: fileTime(f.prices.name), items, promos };
   },
-  ["grocery-store-v1"],
+  ["grocery-store-v2"],
   { revalidate: 6 * 3600 },
 );
 
 /** מטמון בזיכרון בתוך אותו שרת: לא לפרוס שוב את אותו סניף בכל בקשה */
-const memo = new Map<string, { t: number; v: Promise<(StoreData & { names: Map<string, string>; at: string }) | null> }>();
+export type LoadedStore = StoreData & { names: Map<string, string>; at: string; fileAt: string | null };
+const memo = new Map<string, { t: number; v: Promise<LoadedStore | null> }>();
 
 export function loadStore(ref: StoreRef) {
   const key = `${ref.chain}:${ref.id}`;
@@ -166,10 +172,16 @@ export function loadStore(ref: StoreRef) {
   const v = packedStore(ref.chain, ref.id).then((p) => {
     const items = new Map<string, number>(), names = new Map<string, string>();
     p.items.codes.forEach((c, i) => { items.set(c, p.items.prices[i]); names.set(c, p.items.names[i]); });
-    return { ref, items, names, promos: new Map(p.promos), at: p.at };
+    return { ref, items, names, promos: new Map(p.promos), at: p.at, fileAt: p.fileAt };
   }).catch((e) => { console.error("grocery store failed", key, String(e)); memo.delete(key); return null; });
   memo.set(key, { t: Date.now(), v });
   return v;
+}
+
+/** קובץ מחירים ישן מ-48 שעות (או בלי תאריך בשם) — הסניף לא נכלל בהשוואה */
+export const MAX_AGE_H = 48;
+export function isStale(s: { fileAt: string | null }, now = Date.now()): boolean {
+  return !s.fileAt || now - Date.parse(s.fileAt) > MAX_AGE_H * 3600_000;
 }
 
 /** טעינת כמה סניפים במקביל (עד 6 בכל פעם) */
@@ -191,7 +203,7 @@ export function cityIndex(city: City, mode: Mode) {
   const hit = indexes.get(key);
   if (hit && Date.now() - hit.t < 30 * 60_000) return hit.v;
   const v = loadStores(storesFor(city, mode)).then((loaded) => {
-    const stores = loaded.filter((s) => s !== null);
+    const stores = loaded.filter((s) => s !== null && !isStale(s)) as LoadedStore[];
     const map = new Map<string, IndexEntry & { pref?: string }>();
     for (const s of stores) for (const [code, name] of s.names) {
       let e = map.get(code);

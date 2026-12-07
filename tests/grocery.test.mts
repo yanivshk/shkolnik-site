@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
-import { decodeFile, linePrice, matchScore, parsePrices, parsePromos, priceBasket, rankChains, weightedKey } from "../lib/grocery-core.ts";
+import { decodeFile, fileTime, linePrice, matchScore, parsePrices, parsePromos, priceBasket, rankChains, verifyResult, weightedKey } from "../lib/grocery-core.ts";
 
 const item = (code: string, name: string, price: string, weighted = "0") => `<Item><ItemCode>${code}</ItemCode><ItemName>${name}</ItemName><ItemPrice>${price}</ItemPrice><bIsWeighted>${weighted}</bIsWeighted></Item>`;
 
@@ -76,4 +76,29 @@ test("matchScore: כל המילים חייבות להופיע, תחילת שם �
   assert.equal(matchScore("חלב בקרטון 3% שומן 1 ל", "חלב 4%"), 0);
   assert.ok(matchScore("חלב בקרטון 3%", "חלב 3%") > matchScore("משקה חלב 3%", "חלב 3%"));
   assert.ok(matchScore("קוטג' תנובה", "קוטג") > 0);
+});
+
+test("weightedKey: רבים/יחיד, מילות מכירה ודרגות גודל — אותו מוצר; מוצרים שונים נשארים שונים", () => {
+  assert.equal(weightedKey("עגבניות"), weightedKey("עגבניה במשקל"));
+  assert.equal(weightedKey("מלפפונים ארוז"), weightedKey("מלפפון"));
+  assert.equal(weightedKey("אפרסמון 65"), weightedKey("אפרסמון"));
+  assert.notEqual(weightedKey("עגבניה מגי"), weightedKey("עגבניה"));
+  assert.notEqual(weightedKey("תפוח אדמה"), weightedKey("תפוח"));
+});
+
+test("fileTime: מועד הקובץ מהשם, בשעון ישראל", () => {
+  assert.equal(fileTime("PriceFull7290803800003-000-025-20261207-004032.gz"), "2026-12-06T22:40:00.000Z"); // חורף: +02:00
+  assert.equal(fileTime("PriceFull7291056200008-324-202607070510.xml"), "2026-07-07T02:10:00.000Z"); // קיץ: +03:00
+  assert.equal(fileTime("PriceFull.gz"), null);
+});
+
+test("verifyResult: תוצאה תקינה עוברת; סכום שגוי, מבצע מייקר וחסר לא מסומן — נתפסים", () => {
+  const basket = [{ code: "a", qty: 3 }, { code: "b", qty: 1 }];
+  const store = { ref: { chain: "x", id: "1", name: "1" }, items: new Map([["a", 3.9]]), promos: new Map([["a", [{ k: 3, total: 10, desc: "3 ב-10" }]]]) };
+  const ok = priceBasket(store, basket);
+  assert.deepEqual(verifyResult(ok, basket), []);
+  assert.equal(ok.total, 10);
+  assert.ok(verifyResult({ ...ok, total: 11 }, basket).some((e) => e.startsWith("סכום")));
+  assert.ok(verifyResult({ ...ok, lines: { ...ok.lines, a: { total: 12, unit: 3.9, promo: "x" } }, total: 12 }, basket).some((e) => e.startsWith("מבצע מייקר")));
+  assert.ok(verifyResult({ ...ok, missing: [] }, basket).some((e) => e.startsWith("חסר לא מסומן")));
 });
