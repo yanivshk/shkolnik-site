@@ -1,7 +1,8 @@
 import { CITIES, cityIndex, type City, type Mode } from "@/lib/grocery";
 import { matchScore } from "@/lib/grocery-core";
 
-export const maxDuration = 60;
+// בפעם הראשונה בכל 6 שעות מורידים את קבצי כל הסניפים בעיר (עד ~27) — יכול לקחת יותר מדקה
+export const maxDuration = 300;
 
 /** GET /api/grocery/search?city=נס ציונה&mode=store&q=חלב — מוצרים שנמכרים בסניפי העיר, עם טווח מחירים ומספר הרשתות שמוכרות אותם */
 export async function GET(req: Request) {
