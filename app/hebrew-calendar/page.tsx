@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { pageOpenGraph } from "@/lib/share";
 import { SubPage } from "@/components/subpage";
 
 export const metadata: Metadata = {
   title: "לוח שנה עברי",
   description: "לוח שנה עברי-לועזי חי ומעודכן: חגים, זמני שבת ופרשת השבוע.",
   alternates: { canonical: "/hebrew-calendar" },
+  openGraph: pageOpenGraph("לוח שנה עברי", "/hebrew-calendar"),
 };
 
 const SOURCE = "https://calendar.2net.co.il/";

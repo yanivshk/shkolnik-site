@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { pageOpenGraph } from "@/lib/share";
 import { SubPage, ToolGroups, type ToolGroup } from "@/components/subpage";
 
 export const metadata: Metadata = {
   title: "כלי תמיכה — השתלטות מרחוק בחינם",
   description: "קישורים לכלים חינמיים להשתלטות מרחוק על מחשבים לצורך תמיכה טכנית.",
   alternates: { canonical: "/support-tools" },
+  openGraph: pageOpenGraph("כלי תמיכה", "/support-tools"),
 };
 
 const GROUPS: ToolGroup[] = [

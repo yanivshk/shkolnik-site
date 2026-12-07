@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageOpenGraph } from "@/lib/share";
 import { SubPage } from "@/components/subpage";
 import { SeaDeck } from "@/components/surf";
 import { getSurf, MAX_SURF_DAYS } from "@/lib/surf";
@@ -8,6 +9,7 @@ export const metadata: Metadata = {
   title: "ים, רוח, גלים",
   description: "תחזית ים לחופי ישראל לשבוע קדימה: גובה גל, סוול, מחזור, עוצמת גל, רוח ומשבים, טמפרטורת מים וגאות.",
   alternates: { canonical: "/sea" },
+  openGraph: pageOpenGraph("ים, רוח, גלים", "/sea"),
 };
 
 // הדף נבנה מחדש בכל כניסה (לא עותק שמור), כך שגם הטעינה הראשונה מציגה נתונים עדכניים

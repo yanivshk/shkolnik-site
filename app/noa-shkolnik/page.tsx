@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { shareTitle } from "@/lib/share";
 import { SEARCH_SNIPPET, SITE_NAME, SITE_URL } from "@/lib/config";
 import { ProfileArticle } from "@/components/subpage";
 
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
   title: { absolute: NAME },
   description: SEARCH_SNIPPET,
   alternates: { canonical: "/noa-shkolnik" },
-  openGraph: { type: "profile", siteName: SITE_NAME, title: NAME, description: SEARCH_SNIPPET, url: URL, locale: "he_IL" },
+  openGraph: { type: "profile", siteName: SITE_NAME, title: shareTitle(NAME), description: SEARCH_SNIPPET, url: URL, locale: "he_IL" },
 };
 
 const jsonLd = {

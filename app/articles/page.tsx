@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { pageOpenGraph } from "@/lib/share";
 import { SubPage } from "@/components/subpage";
 
 export const metadata: Metadata = {
   title: "מאמרים",
   description: "מאמרים ופרופילים של משפחת שקולניק: יניב, תומר, גיא ונועה שקולניק.",
   alternates: { canonical: "/articles" },
+  openGraph: pageOpenGraph("מאמרים", "/articles"),
 };
 
 const ARTICLES = [

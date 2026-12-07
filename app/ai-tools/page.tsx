@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { pageOpenGraph } from "@/lib/share";
 import { SubPage, ToolGroups, type ToolGroup } from "@/components/subpage";
 
 export const metadata: Metadata = {
   title: "כלי AI חינמיים מומלצים",
   description: "מבחר כלי הבינה המלאכותית החינמיים הטובים ביותר, מחולקים לקטגוריות: מודלי שפה, תמונות וגרפיקה, וידאו וניתוח נתונים.",
   alternates: { canonical: "/ai-tools" },
+  openGraph: pageOpenGraph("כלי AI", "/ai-tools"),
 };
 
 const GROUPS: ToolGroup[] = [

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { shareTitle } from "@/lib/share";
 import { CONTACT_EMAIL, OWNER_FULL_NAME, OWNER_FULL_NAME_EN, SITE_URL } from "@/lib/config";
 import { MaccabiLogo, RakMaccabi, RealBasketball, RealSoccerBall } from "@/components/maccabi";
 import { SiteMenu } from "@/components/site-menu";
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/yaniv-shkolnik" },
   // עמוד הבית הוא התוצאה הראשית לחיפוש השם — הכתבה לא נכנסת לאינדקס
   robots: { index: false, follow: true },
-  openGraph: { type: "article", title: TITLE, description: DESCRIPTION, url: `${SITE_URL}/yaniv-shkolnik`, locale: "he_IL" },
+  openGraph: { type: "article", title: shareTitle(OWNER_FULL_NAME), description: DESCRIPTION, url: `${SITE_URL}/yaniv-shkolnik`, locale: "he_IL" },
 };
 
 const articleJsonLd = {
