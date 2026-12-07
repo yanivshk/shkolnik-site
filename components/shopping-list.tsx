@@ -1,18 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { GROCERY_CITIES, GroceryCompare, ProductPicker, type GroceryCity, type GroceryMode, type Product } from "@/components/grocery-compare";
 
 /** רשימת קניות אישית: נשמרת בדפדפן של המכשיר הזה (localStorage), בלי שרת ובלי חשבון */
 
-type Item = { id: string; name: string; qty: number; done: boolean };
+type Item = { id: string; name: string; qty: number; done: boolean; product?: Product };
 
 const KEY = "shopping-list-v1";
+const CMP_KEY = "shopping-compare-v1";
 const QUICK = ["חלב", "לחם", "ביצים", "גבינה לבנה", "עגבניות", "מלפפונים", "בננות", "תפוחים", "קפה", "אורז", "פסטה", "נייר טואלט"];
 
 const load = (): Item[] => {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-    return Array.isArray(v) ? v.filter((x) => x && typeof x.name === "string").map((x) => ({ id: String(x.id), name: x.name, qty: Math.max(1, Number(x.qty) || 1), done: !!x.done })) : [];
+    return Array.isArray(v) ? v.filter((x) => x && typeof x.name === "string").map((x) => ({ id: String(x.id), name: x.name, qty: Math.max(1, Number(x.qty) || 1), done: !!x.done, ...(x.product && typeof x.product.code === "string" && typeof x.product.name === "string" ? { product: { code: x.product.code, name: x.product.name, weighted: !!x.product.weighted } } : {}) })) : [];
   } catch { return []; }
 };
 const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -24,8 +26,23 @@ export function ShoppingList() {
   const [text, setText] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  // השוואת מחירים: עיר, סניף/אונליין, פתוח/סגור — נשמרים במכשיר
+  const [city, setCity] = useState<GroceryCity>("נס ציונה");
+  const [mode, setMode] = useState<GroceryMode>("store");
+  const [cmpOpen, setCmpOpen] = useState(false);
+  const [picking, setPicking] = useState<string | null>(null);
 
-  useEffect(() => { setItems(load()); setReady(true); }, []);
+  useEffect(() => {
+    setItems(load()); setReady(true);
+    try {
+      const c = JSON.parse(localStorage.getItem(CMP_KEY) ?? "{}");
+      if (GROCERY_CITIES.includes(c.city)) setCity(c.city);
+      if (c.mode === "online") setMode("online");
+      if (c.open) setCmpOpen(true);
+    } catch { /* ignore */ }
+  }, []);
+  useEffect(() => { if (ready) try { localStorage.setItem(CMP_KEY, JSON.stringify({ city, mode, open: cmpOpen })); } catch { /* ignore */ } }, [city, mode, cmpOpen, ready]);
+  const closePicker = useCallback(() => setPicking(null), []);
   useEffect(() => { if (ready) try { localStorage.setItem(KEY, JSON.stringify(items)); } catch { /* מצב פרטי — הרשימה תישאר עד סגירת הדף */ } }, [items, ready]);
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(null), 2200); return () => clearTimeout(t); }, [note]);
 
@@ -48,7 +65,7 @@ export function ShoppingList() {
   const inList = new Set(todo.map((i) => i.name));
 
   const share = async () => {
-    const body = `רשימת קניות:\n${todo.map((i) => `• ${i.name}${i.qty > 1 ? ` ×${i.qty}` : ""}`).join("\n")}`;
+    const body = `רשימת קניות:\n${todo.map((i) => `• ${i.name}${i.product ? ` (${i.product.name})` : ""}${i.qty > 1 ? ` ×${i.qty}` : ""}`).join("\n")}`;
     if (navigator.share) { try { await navigator.share({ text: body }); return; } catch (e) { if ((e as Error).name === "AbortError") return; } }
     try { await navigator.clipboard.writeText(body); setNote("הרשימה הועתקה"); } catch { window.prompt("העתיקו את הרשימה:", body); }
   };
@@ -109,7 +126,12 @@ export function ShoppingList() {
                 <button type="button" onClick={() => update(i.id, (x) => ({ ...x, done: true }))} aria-label={`סימון ${i.name} כנקנה`} className="grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 border-royal/35 text-transparent hover:border-up hover:text-up">
                   <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12 5 5 9-10" /></svg>
                 </button>
-                <span className="min-w-0 flex-1 break-words text-[16px] font-semibold text-ink">{i.name}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words text-[16px] font-semibold text-ink">{i.name}</span>
+                  <button type="button" onClick={() => setPicking(i.id)} className={`block max-w-full truncate text-right text-[11.5px] font-semibold ${i.product ? "text-muted" : "text-royal"}`}>
+                    {i.product ? `🔎 ${i.product.name}` : "+ בחירת מוצר להשוואת מחירים"}
+                  </button>
+                </span>
                 <span className="flex shrink-0 items-center rounded-full bg-royal/[0.06]" aria-label={`כמות: ${i.qty}`}>
                   <button type="button" onClick={() => update(i.id, (x) => ({ ...x, qty: Math.max(1, x.qty - 1) }))} disabled={i.qty <= 1} aria-label={`הפחתת כמות ${i.name}`} className="grid h-8 w-8 place-items-center text-[18px] font-bold text-royal disabled:opacity-30">−</button>
                   <span className="tabular w-5 text-center text-[14px] font-extrabold text-navy">{i.qty}</span>
@@ -121,6 +143,28 @@ export function ShoppingList() {
           </ul>
         )}
       </div>
+
+      {/* איפה הכי זול? */}
+      {ready && todo.length > 0 && (
+        <section className="mt-5">
+          <button type="button" onClick={() => setCmpOpen((v) => !v)} aria-expanded={cmpOpen} className="flex w-full items-center justify-between gap-2 rounded-[var(--radius-card)] bg-gradient-to-l from-gold to-[#ffe27a] px-4 py-3 text-[16px] font-extrabold text-navy shadow-[0_12px_26px_-14px_rgba(185,140,0,0.9)] ring-1 ring-gold-deep/30">
+            <span className="flex items-center gap-2">
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2" /><circle cx="10" cy="20" r="1.3" /><circle cx="17" cy="20" r="1.3" /></svg>
+              איפה הכי זול?
+            </span>
+            <span className="text-[13px] font-bold">{cmpOpen ? "הסתרה ▲" : "השוואת מחירים ▼"}</span>
+          </button>
+          {cmpOpen && (
+            <div className="mt-3">
+              <GroceryCompare items={todo} city={city} setCity={setCity} mode={mode} setMode={setMode} onPickProduct={setPicking} />
+            </div>
+          )}
+        </section>
+      )}
+      {picking && (() => {
+        const it = items.find((x) => x.id === picking);
+        return it ? <ProductPicker item={it} city={city} mode={mode} onClose={closePicker} onPick={(p) => { update(it.id, (x) => { const { product: _old, ...rest } = x; return p ? { ...rest, product: p } : rest; }); setPicking(null); }} /> : null;
+      })()}
 
       {/* נקנו */}
       {done.length > 0 && (
@@ -150,7 +194,7 @@ export function ShoppingList() {
       )}
 
       <p className="mb-6 mt-4 rounded-xl bg-gold-soft/60 px-3 py-2 text-[11.5px] leading-relaxed text-ink/80">
-        הרשימה נשמרת בדפדפן של המכשיר הזה בלבד — היא לא נשלחת לשום מקום. כדי לשלוח אותה למישהו, לחצו על „שליחת הרשימה“.
+        הרשימה נשמרת בדפדפן של המכשיר הזה בלבד. כדי לשלוח אותה למישהו, לחצו על „שליחת הרשימה“. בהשוואת המחירים נשלחים לשרת רק קודי המוצרים והכמויות.
       </p>
     </div>
   );
