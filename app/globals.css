@@ -249,3 +249,45 @@ body:has(.sea-text) main .text-\[15px\] { font-size: 17.25px; }
 /* קניות: הסל השלם הזול ביותר — רקע עדין ומיוחד (ירוק-זהב רך עם ברק) */
 .full-best { background: linear-gradient(135deg, #f1fbf5 0%, #ffffff 45%, #fff8dc 100%); box-shadow: 0 14px 34px -20px rgba(31, 154, 99, 0.65); }
 .full-best::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120px 60px at 92% 0%, rgba(255, 210, 63, 0.28), transparent 70%); }
+
+/* ---------- תפריט האתר: מסך אריחים (components/site-menu.tsx) ---------- */
+.tiles-root { background: #f3f6fc; background-image: radial-gradient(rgba(29,74,168,.07) 1px, transparent 1px); background-size: 18px 18px; }
+.tiles-root-dark { background: #0b1a3f; background-image: radial-gradient(rgba(255,255,255,.06) 1px, transparent 1px); background-size: 18px 18px; }
+.tiles-aura { position: fixed; inset: -20% -30% auto auto; width: 140%; height: 70%; pointer-events: none; background: radial-gradient(40% 50% at 80% 10%, rgba(79,127,214,.22), transparent 70%), radial-gradient(30% 40% at 10% 40%, rgba(255,210,63,.18), transparent 70%); filter: blur(10px); }
+.tiles-root-dark .tiles-aura { background: radial-gradient(40% 50% at 80% 10%, rgba(79,127,214,.35), transparent 70%), radial-gradient(30% 40% at 10% 40%, rgba(255,210,63,.12), transparent 70%); }
+.tiles-search { background: rgba(255,255,255,.75); backdrop-filter: blur(14px); box-shadow: inset 0 0 0 1px rgba(29,74,168,.10), 0 10px 30px -22px rgba(19,48,110,.6); }
+.tiles-root-dark .tiles-search { background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+/* אריח: מסגרת דקה בגרדיאנט, זכוכית, ברק עדין */
+.tile { border: 1px solid transparent; transition: transform .2s ease, box-shadow .2s ease; }
+.tile-light { background: linear-gradient(160deg, #ffffff, var(--tint)) padding-box, linear-gradient(140deg, rgba(255,255,255,.95), var(--glow), rgba(255,255,255,.6)) border-box; box-shadow: 0 16px 30px -22px var(--glow), 0 2px 6px -4px rgba(19,48,110,.18); }
+.tile-dark { background: linear-gradient(160deg, rgba(255,255,255,.10), rgba(255,255,255,.03)) padding-box, linear-gradient(140deg, rgba(255,255,255,.35), var(--glow), rgba(255,255,255,.05)) border-box; box-shadow: 0 18px 34px -24px var(--glow); backdrop-filter: blur(10px); }
+.tile:active { transform: scale(.97); }
+.tile-orb { color: var(--ink); background: radial-gradient(120% 120% at 30% 20%, #ffffff 0%, var(--tint) 55%, color-mix(in srgb, var(--tint) 70%, var(--ink) 30%) 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 8px 18px -10px var(--glow); }
+.tile-dark .tile-orb { color: #fff; background: radial-gradient(120% 120% at 30% 20%, color-mix(in srgb, var(--ink) 55%, white 45%) 0%, var(--ink) 60%, color-mix(in srgb, var(--ink) 70%, black 30%) 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 10px 22px -10px var(--glow); }
+.tile-shine { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.55) 45%, transparent 60%); transform: translateX(-120%); animation: tile-sweep 6s ease-in-out infinite; }
+.tile-dark .tile-shine { background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.14) 45%, transparent 60%); }
+@keyframes tile-sweep { 0%, 70% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+@media (prefers-reduced-motion: reduce) { .tile-shine { animation: none; } }
+.tile-arrow { color: color-mix(in srgb, var(--ink) 55%, transparent); }
+.tile-dark .tile-arrow { color: rgba(255,255,255,.4); }
+.tile-hint { color: var(--ink); }
+.tile-dark .tile-hint { color: rgba(255,255,255,.7); }
+.tile-dot { width: 5px; height: 5px; border-radius: 9999px; background: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 18%, transparent); }
+.tile-dark .tile-dot { background: #ffd23f; box-shadow: 0 0 0 3px rgba(255,210,63,.2); }
+.tile-cur { box-shadow: 0 0 0 2px #ffd23f, 0 18px 34px -18px rgba(185,140,0,.6); }
+
+/* אריח "מורם" ולחיץ: שפה תחתונה (כמו מקש), צל שכבתי, הבהרה עליונה; בלחיצה — יורד למטה */
+.tile-raised.tile-light {
+  background: linear-gradient(170deg, #ffffff 0%, #ffffff 35%, var(--tint) 100%) padding-box,
+              linear-gradient(150deg, #ffffff, color-mix(in srgb, var(--ink) 35%, white 65%) 70%, #ffffff) border-box;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255,255,255,1),
+    0 4px 0 color-mix(in srgb, var(--ink) 22%, white 78%),
+    0 6px 10px -4px color-mix(in srgb, var(--ink) 30%, transparent),
+    0 22px 34px -20px var(--glow);
+  transform: translateY(-2px);
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.tile-raised.tile-light:active { transform: translateY(2px); box-shadow: inset 0 1.5px 0 #fff, 0 0 0 color-mix(in srgb, var(--ink) 22%, white 78%), 0 2px 6px -3px color-mix(in srgb, var(--ink) 30%, transparent); }
+.tile-raised .tile-arrow { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 9999px; background: color-mix(in srgb, var(--ink) 10%, white 90%); color: var(--ink); font-weight: 900; }
+.tile-raised.tile-cur { box-shadow: 0 0 0 2.5px #ffd23f, inset 0 1.5px 0 #fff, 0 4px 0 #e6b800, 0 22px 34px -16px rgba(185,140,0,.55); }

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
+/** כל דפי האתר (רשימה שטוחה — משמשת גם את כפתור השיתוף לשם הדף) */
 export const MENU = [
   { href: "/hebrew-calendar", label: "לוח שנה עברי" },
   { href: "/sea", label: "ים, רוח, גלים" },
@@ -21,16 +22,67 @@ export const MENU = [
   { href: "/noa-shkolnik", label: "נועה שקולניק" },
 ];
 
-/** כפתור תפריט (☰) שפותח מגירת ניווט */
+/* ---------- מסך האריחים ---------- */
+
+const ICON: Record<string, string> = {
+  "/rain": "M7 14h10a4 4 0 0 0 .6-8A6 6 0 0 0 6 5.5 4.3 4.3 0 0 0 7 14zM8 17l-1 3M12 17l-1 3M16 17l-1 3",
+  "/sea": "M2 15c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M2 19c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2 2.5 2 5 2M12 3v6M9 6l3-3 3 3",
+  "/hebrew-calendar": "M4 6h16v14H4zM4 10h16M9 3v4M15 3v4",
+  "/sports-tables": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3c3 3 3 15 0 18M3 12h18",
+  "/funds": "M4 20V10M10 20V4M16 20v-7M22 20H2",
+  "/kupot-gemel": "M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6",
+  "/pension": "M12 3 3 8v2h18V8zM5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18",
+  "/shopping": "M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2M10 20h.01M17 20h.01",
+  "/ai-tools": "M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6",
+  "/support-tools": "M3 4h18v12H3zM8 20h8M12 16v4M9 9l2 2 4-4",
+  "/articles": "M5 4h14v16H5zM8 8h8M8 12h8M8 16h5",
+};
+const PERSON = "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6";
+
+/** גוונים עדינים לכל נושא (רקע, צבע אייקון/טקסט, זוהר) */
+type Tint = { bg: string; ink: string; glow: string };
+const TINT: Record<string, Tint> = {
+  weather: { bg: "#e7f1fb", ink: "#2f6fb3", glow: "rgba(47,111,179,.35)" },
+  cal: { bg: "#efeafb", ink: "#6f55c2", glow: "rgba(111,85,194,.32)" },
+  sport: { bg: "#fbe9ec", ink: "#c0475b", glow: "rgba(192,71,91,.30)" },
+  money: { bg: "#e5f5ee", ink: "#2c8f66", glow: "rgba(44,143,102,.32)" },
+  shop: { bg: "#fbf2d9", ink: "#a8800a", glow: "rgba(185,140,0,.32)" },
+  tools: { bg: "#ebebfb", ink: "#5656c8", glow: "rgba(86,86,200,.30)" },
+  family: { bg: "#f6e9ef", ink: "#a2466c", glow: "rgba(162,70,108,.28)" },
+};
+
+const HINT: Record<string, string> = {
+  "/rain": "מכ״ם ותחזית", "/sea": "גלים ורוח", "/hebrew-calendar": "חגים ופרשה", "/sports-tables": "ליגות ותוצאות",
+  "/funds": "תשואות", "/kupot-gemel": "כל הסוגים", "/pension": "דירוג", "/shopping": "איפה הכי זול",
+  "/ai-tools": "כלים חינמיים", "/support-tools": "השתלטות מרחוק", "/articles": "פרופילים וכתבות",
+};
+
+const label = (href: string) => MENU.find((m) => m.href === href)?.label ?? href;
+const GROUPS: { title: string; tint: string; items: { href: string; tint?: string }[] }[] = [
+  { title: "מזג אוויר ולוח שנה", tint: "weather", items: [{ href: "/rain" }, { href: "/sea" }, { href: "/hebrew-calendar", tint: "cal" }] },
+  { title: "ספורט", tint: "sport", items: [{ href: "/sports-tables" }] },
+  { title: "כסף וחיסכון", tint: "money", items: [{ href: "/funds" }, { href: "/kupot-gemel" }, { href: "/pension" }, { href: "/shopping", tint: "shop" }] },
+  { title: "כלים", tint: "tools", items: [{ href: "/ai-tools" }, { href: "/support-tools" }] },
+  { title: "משפחת שקולניק", tint: "family", items: [{ href: "/articles" }, { href: "/yaniv-shkolnik" }, { href: "/tomer-shkolnik" }, { href: "/guy-shkolnik" }, { href: "/noa-shkolnik" }] },
+];
+
+function Ico({ d, className }: { d: string; className: string }) {
+  return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
+}
+
+/** כפתור תפריט (☰) שפותח מסך אריחים מלא: כל הדפים לפי נושא, הדף הנוכחי מסומן */
 export function SiteMenu() {
   const [open, setOpen] = useState(false);
+  const [path, setPath] = useState("");
 
   useEffect(() => {
     if (!open) return;
+    setPath(location.pathname.replace(/\/$/, "") || "/");
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     document.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
-    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
+    const root = document.documentElement, prev = root.style.overflow;
+    root.style.overflow = "hidden";
+    return () => { document.removeEventListener("keydown", onKey); root.style.overflow = prev; };
   }, [open]);
 
   return (
@@ -46,26 +98,62 @@ export function SiteMenu() {
       </button>
 
       {open && createPortal(
-        <div className="fixed inset-0 z-[80]" role="dialog" aria-modal="true" aria-label="תפריט">
-          <button type="button" aria-label="סגירת תפריט" onClick={() => setOpen(false)} className="absolute inset-0 bg-navy/40 backdrop-blur-sm" />
-          <nav
-            className="glass-strong absolute inset-y-0 left-0 flex w-[min(80vw,300px)] flex-col gap-1 overflow-y-auto p-4 shadow-2xl"
-            style={{ paddingTop: "calc(16px + env(safe-area-inset-top, 0px))" }}
-          >
-            <div className="mb-3 flex items-center justify-between">
-              <span className="text-[15px] font-extrabold text-royal">תפריט</span>
-              <button type="button" onClick={() => setOpen(false)} aria-label="סגירת תפריט" className="grid h-9 w-9 place-items-center rounded-xl text-muted">
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg>
-              </button>
+        <div className="tiles-root fixed inset-0 z-[80] overflow-y-auto overscroll-contain text-ink" role="dialog" aria-modal="true" aria-label="כל הדפים" dir="rtl">
+          <div className="tiles-aura" aria-hidden />
+          <nav className="relative mx-auto max-w-xl px-4 pb-10" style={{ paddingTop: "calc(16px + env(safe-area-inset-top, 0px))" }}>
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <span className="flex items-baseline gap-2">
+                <span className="text-[21px] font-black text-navy">כל הדפים</span>
+                <span className="text-[12px] font-bold text-muted">{MENU.length} דפים · {GROUPS.length} נושאים</span>
+              </span>
+              <span className="flex items-center gap-2">
+                <a href="/" aria-label="לעמוד הבית" className="grid h-10 w-10 place-items-center rounded-2xl bg-white/80 text-royal ring-1 ring-royal/10">
+                  <Ico d="M3 11 12 4l9 7v9H3zM9 20v-6h6v6" className="h-5 w-5" />
+                </a>
+                <button type="button" onClick={() => setOpen(false)} aria-label="סגירת תפריט" className="grid h-10 w-10 place-items-center rounded-2xl bg-white/80 text-navy ring-1 ring-royal/10">
+                  <Ico d="M6 6l12 12M18 6 6 18" className="h-5 w-5" />
+                </button>
+              </span>
             </div>
-            {MENU.map((m) => (
-              <a key={m.href} href={m.href} onClick={() => setOpen(false)} className="rounded-xl px-3 py-3 text-[16px] font-semibold text-ink hover:bg-royal/[0.06] active:bg-gold/40">
-                {m.label}
-              </a>
-            ))}
-            <a href="/" onClick={() => setOpen(false)} className="mt-3 border-t border-line px-3 pt-4 text-[14px] font-semibold text-muted hover:text-royal">
-              ← לעמוד הבית
-            </a>
+
+            {GROUPS.map((g) => {
+              const gt = TINT[g.tint];
+              return (
+                <section key={g.title} className="mb-5" aria-label={g.title}>
+                  <h2 className="mb-2.5 flex items-center gap-2 px-1 text-[12.5px] font-extrabold" style={{ color: gt.ink }}>
+                    {g.title}
+                    <span className="h-px flex-1" style={{ background: `linear-gradient(90deg, transparent, ${gt.glow})` }} />
+                    <span className="text-faint">{g.items.length}</span>
+                  </h2>
+                  <div className="grid grid-cols-3 gap-3">
+                    {g.items.map((it) => {
+                      const t = TINT[it.tint ?? g.tint];
+                      const cur = path === it.href;
+                      return (
+                        <a
+                          key={it.href}
+                          href={it.href}
+                          onClick={() => setOpen(false)}
+                          aria-current={cur ? "page" : undefined}
+                          className={`tile tile-light tile-raised relative flex min-h-[132px] flex-col justify-between overflow-hidden rounded-[22px] p-3 ${cur ? "tile-cur" : ""}`}
+                          style={{ ["--ink" as string]: t.ink, ["--tint" as string]: t.bg, ["--glow" as string]: t.glow }}
+                        >
+                          <span className="tile-shine" aria-hidden />
+                          <span className="flex items-start justify-between">
+                            <span className="tile-orb grid h-12 w-12 place-items-center rounded-2xl"><Ico d={ICON[it.href] ?? PERSON} className="h-6 w-6" /></span>
+                            {cur ? <span className="rounded-full bg-gold px-1.5 py-0.5 text-[9.5px] font-black text-navy">כאן</span> : <span className="tile-arrow text-[13px]" aria-hidden>↖</span>}
+                          </span>
+                          <span className="relative">
+                            <span className="block text-[15.5px] font-extrabold leading-tight text-ink">{label(it.href)}</span>
+                            {HINT[it.href] && <span className="tile-hint mt-1 inline-flex items-center gap-1 text-[11.5px] font-bold"><span className="tile-dot" />{HINT[it.href]}</span>}
+                          </span>
+                        </a>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
           </nav>
         </div>,
         document.body,
