@@ -95,6 +95,19 @@ type Line = { total: number; unit: number; promo: string | null } | null;
 type Result = { chain: string; chainName: string; color: string; branch: string; fileAt: string; total: number; missing: string[]; lines: Record<string, Line> };
 type CompareResp = { maxAgeH: number; oldest: string | null; newest: string | null; failed: string[]; stale: string[]; invalid: string[]; results: Result[] };
 
+/** מוצרים חסרים — תגיות אדומות בולטות */
+function MissingChips({ names, dark = false }: { names: string[]; dark?: boolean }) {
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-1">
+      <span className={`inline-flex items-center gap-1 text-[12px] font-extrabold ${dark ? "text-[#ffb3c4]" : "text-down"}`}>
+        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 16.5v.5" /></svg>
+        חסר:
+      </span>
+      {names.map((n) => <span key={n} className={`rounded-full px-2 py-0.5 text-[12px] font-bold ${dark ? "bg-white text-down" : "bg-down/10 text-down ring-1 ring-down/30"}`}>{n}</span>)}
+    </div>
+  );
+}
+
 function Dot({ c }: { c: string }) { return <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: c }} />; }
 
 export function GroceryCompare({ items, city, setCity, mode, setMode, onPickProduct }: { items: CompareItem[]; city: GroceryCity; setCity: (c: GroceryCity) => void; mode: GroceryMode; setMode: (m: GroceryMode) => void; onPickProduct: (id: string) => void }) {
@@ -127,6 +140,8 @@ export function GroceryCompare({ items, city, setCity, mode, setMode, onPickProd
   const nameOf = useMemo(() => new Map(chosen.map((i) => [i.product!.code, i.product!.name])), [chosen]);
   const results = data?.results ?? [];
   const best = results[0], worst = results.at(-1);
+  // הסל השלם הזול ביותר: הרשת הזולה מבין אלה שיש בהן את כל המוצרים
+  const fullBest = results.find((r) => !r.missing.length);
 
   return (
     <div>
@@ -172,18 +187,20 @@ export function GroceryCompare({ items, city, setCity, mode, setMode, onPickProd
             <p className="tabular mt-1 text-[34px] font-black leading-none text-gold">{ils(best.total)}</p>
             <p className="mt-1.5 text-[13px] text-white/85">
               {results.length > 1 ? `חוסך ${ils(worst.total - best.total)} מול ${worst.chainName}` : "רשת אחת בלבד מוכרת את המוצרים"}
-              {best.missing.length ? ` · חסר: ${best.missing.map((c) => nameOf.get(c) ?? c).join(", ")} (לא כלול במחיר)` : " · כל המוצרים נמצאים"}
+              {best.missing.length ? "" : " · כל המוצרים נמצאים"}
             </p>
+            {best.missing.length > 0 && <MissingChips names={best.missing.map((c) => nameOf.get(c) ?? c)} dark />}
           </section>
 
           <h3 className="mb-2 mt-5 text-[18px] font-extrabold text-navy">כל הרשתות ב{city}</h3>
           <ol className="space-y-2">
             {results.map((r, i) => (
-              <li key={r.chain} className="flex items-center gap-3 rounded-[var(--radius-card)] border border-royal/10 bg-white px-3 py-2.5">
+              <li key={r.chain} className={`relative flex items-center gap-3 overflow-hidden rounded-[var(--radius-card)] px-3 py-2.5 ${r === fullBest ? "full-best border-2 border-up/50 pt-6" : "border border-royal/10 bg-white"}`}>
+                {r === fullBest && <span className="absolute right-3 top-1.5 inline-flex items-center gap-1 rounded-full bg-up px-2 py-0.5 text-[11px] font-extrabold text-white shadow-sm">✓ הסל המלא הזול ביותר</span>}
                 <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-[15px] font-black ${i === 0 ? "bg-gold text-navy" : "bg-royal/[0.07] text-royal"}`}>{i + 1}</span>
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-x-1.5 text-[16px] font-extrabold text-ink"><Dot c={r.color} />{r.chainName} <span className="text-[12px] font-semibold text-muted">{r.branch}</span></p>
-                  <p className={`text-[12px] ${r.missing.length ? "text-down" : "text-up"}`}>{r.missing.length ? `חסר: ${r.missing.map((c) => nameOf.get(c) ?? c).join(", ")} · המחיר לא כולל אותו` : "כל המוצרים נמצאים"}</p>
+                  {r.missing.length ? <MissingChips names={r.missing.map((c) => nameOf.get(c) ?? c)} /> : <p className="text-[12px] font-semibold text-up">כל המוצרים נמצאים</p>}
                   <p className="text-[11px] text-faint">מחירים מ-{fmtAt(r.fileAt)}</p>
                 </div>
                 <div className="shrink-0 text-left">
@@ -215,8 +232,8 @@ export function GroceryCompare({ items, city, setCity, mode, setMode, onPickProd
                         {results.map((r) => {
                           const l = r.lines[code];
                           return (
-                            <td key={r.chain} className={`tabular whitespace-nowrap px-2 py-1.5 text-center ${!l ? "text-faint" : l.total === min ? "font-extrabold text-up" : "text-ink"}`} title={l?.promo ? `מבצע: ${l.promo}` : undefined}>
-                              {!l ? "חסר" : l.total.toFixed(2)}
+                            <td key={r.chain} className={`tabular whitespace-nowrap px-2 py-1.5 text-center ${!l ? "" : l.total === min ? "font-extrabold text-up" : "text-ink"}`} title={l?.promo ? `מבצע: ${l.promo}` : undefined}>
+                              {!l ? <span className="inline-block rounded-md bg-down/12 px-1.5 py-0.5 text-[11.5px] font-extrabold text-down ring-1 ring-down/30">חסר</span> : l.total.toFixed(2)}
                               {l?.promo && <span className="block text-[9.5px] font-bold text-gold-deep">מבצע</span>}
                             </td>
                           );
@@ -233,7 +250,7 @@ export function GroceryCompare({ items, city, setCity, mode, setMode, onPickProd
             </div>
           )}
           <p className="mt-3 rounded-xl bg-gold-soft/60 px-3 py-2 text-[11.5px] leading-relaxed text-ink/80">
-            מחירים מקבצי המחירים הרשמיים של הרשתות (חוק המזון — שקיפות מחירים){data?.oldest && data.newest ? `, קבצים מ-${fmtAt(data.oldest)}${data.oldest.slice(0, 16) !== data.newest.slice(0, 16) ? ` עד ${fmtAt(data.newest)}` : ""}` : ""}. סניף שקובץ המחירים שלו ישן מ-{data?.maxAgeH ?? 48} שעות לא נכלל, וכל חישוב נבדק אוטומטית (סכום השורות, ומבצע לא מייקר). כולל מבצעים לכלל הלקוחות שאפשר לחשב בוודאות, בלי מבצעי מועדון וקופונים. לכל רשת מוצג הסניף הזול שלה בעיר. ירקות ופירות — מחיר לק״ג. מוצר שאין בסופר מסומן „חסר“, והסכום של אותו סופר לא כולל אותו.
+            מחירים מקבצי המחירים הרשמיים של הרשתות (חוק המזון — שקיפות מחירים){data?.oldest && data.newest ? `, קבצים מ-${fmtAt(data.oldest)}${data.oldest.slice(0, 16) !== data.newest.slice(0, 16) ? ` עד ${fmtAt(data.newest)}` : ""}` : ""}. סניף שקובץ המחירים שלו ישן מ-{data?.maxAgeH ?? 48} שעות לא נכלל, וכל חישוב נבדק אוטומטית (סכום השורות, ומבצע לא מייקר). כולל מבצעים לכלל הלקוחות שאפשר לחשב בוודאות, בלי מבצעי מועדון וקופונים. לכל רשת מוצג הסניף הזול שלה בעיר. ירקות ופירות — מחיר לק״ג. מוצר שאין בסופר מסומן „חסר“.
             {mode === "online" ? " באונליין: המחיר בלי דמי משלוח." : ""}
             {" "}לא נכללות: ויקטורי, קרפור (מגה), יינות ביתן, חצי חינם וסופר-פארם — האתרים שלהן לא מאפשרים גישה.
             {data?.failed.length ? ` לא זמינים כרגע: ${data.failed.join(", ")}.` : ""}
