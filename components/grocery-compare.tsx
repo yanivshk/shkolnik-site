@@ -65,7 +65,7 @@ export function ProductPicker({ item, city, mode, onPick, onClose }: { item: Com
           </div>
           <input id="prod-q" value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint="search" autoComplete="off" placeholder="למשל: חלב תנובה 3% 1 ליטר" className="w-full rounded-xl border border-line bg-white px-3 py-2.5 text-[16px] outline-none focus:border-royal" />
           <p role="status" className="min-h-[18px] px-1 pt-1 text-[12px] font-semibold text-muted">
-            {busy ? `מחפש בסניפים ב${city}… (בפעם הראשונה ביום זה יכול לקחת כחצי דקה)` : err ?? (hits && !hits.length ? "לא נמצא מוצר — נסו מילה אחרת" : `מוצרים שנמכרים בסניפים ב${city}`)}
+            {busy ? `מחפש בסניפים ב${city}… (בפעם הראשונה אחרי עדכון המחירים זה יכול לקחת עד שתי דקות)` : err ?? (hits && !hits.length ? "לא נמצא מוצר — נסו מילה אחרת" : `מוצרים שנמכרים בסניפים ב${city}`)}
           </p>
         </div>
         <ul className="min-h-0 overflow-y-auto overscroll-contain p-2">
@@ -159,7 +159,7 @@ export function GroceryCompare({ items, city, setCity, mode, setMode, onPickProd
       {!chosen.length ? null : busy && !data ? (
         <div className="rounded-[var(--radius-card)] border border-royal/10 bg-white p-5 text-center text-[14px] text-muted">
           <span className="live-dot mb-2 inline-block h-2 w-2 rounded-full bg-royal" /><br />
-          בודק מחירים בסניפים ב{city}…<br /><span className="text-[12px]">בפעם הראשונה ביום זה יכול לקחת עד דקה</span>
+          בודק מחירים בסניפים ב{city}…<br /><span className="text-[12px]">בפעם הראשונה אחרי עדכון המחירים זה יכול לקחת עד שתי דקות</span>
         </div>
       ) : err ? (
         <p role="alert" className="rounded-xl bg-down/10 px-3 py-2 text-[13px] font-semibold text-down">{err}</p>
