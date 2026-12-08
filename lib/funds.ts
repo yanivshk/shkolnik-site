@@ -5,6 +5,7 @@ import { MIN_BY_KIND } from "./funds-validate";
 /**
  * מוצרי חיסכון לטווח ארוך — נתוני משרד האוצר (רשות שוק ההון) ב-data.gov.il, ללא מפתח, מתעדכנים מדי חודש:
  *   gemel     — קרנות השתלמות (גמל-נט)
+ *   kupot     — קופות גמל מכל הסוגים: תגמולים ופיצויים, גמל להשקעה, חיסכון לכל ילד, מרכזית לפיצויים, מטרה אחרת (גמל-נט)
  *   pension   — קרנות פנסיה, מקיפה וכללית (פנסיה-נט)
  *   insurance — ביטוח מנהלים, פוליסות חיסכון לפי תקופת הנפקה (ביטוח-נט)
  * לכל מסלול: תשואות (חודש, מתחילת השנה, 12 חודשים, 3 ו-5 שנים), דמי ניהול, היקף נכסים, סיכון וחשיפות.
@@ -15,10 +16,20 @@ import { MIN_BY_KIND } from "./funds-validate";
 const API = "https://data.gov.il/api/3/action/datastore_search";
 const REVALIDATE = 6 * 3600;
 
-export type Kind = "gemel" | "pension" | "insurance";
+export type Kind = "gemel" | "kupot" | "pension" | "insurance";
 
-const SOURCES: Record<Kind, { resource: string; filter?: Record<string, string>; label: string }> = {
+/** סוגי קופות הגמל (FUND_CLASSIFICATION בגמל-נט) → שם קצר לתצוגה */
+export const KUPOT_TYPES: [string, string][] = [
+  ["תגמולים ואישית לפיצויים", "תגמולים ופיצויים"],
+  ["קופת גמל להשקעה", "גמל להשקעה"],
+  ["קופת גמל להשקעה - חסכון לילד", "חיסכון לכל ילד"],
+  ["מרכזית לפיצויים", "מרכזית לפיצויים"],
+  ["מטרה אחרת", "מטרה אחרת"],
+];
+
+const SOURCES: Record<Kind, { resource: string; filter?: Record<string, string | string[]>; label: string }> = {
   gemel: { resource: "a30dcbea-a1d2-482c-ae29-8f781f5025fb", filter: { FUND_CLASSIFICATION: "קרנות השתלמות" }, label: "גמל-נט" },
+  kupot: { resource: "a30dcbea-a1d2-482c-ae29-8f781f5025fb", filter: { FUND_CLASSIFICATION: KUPOT_TYPES.map(([c]) => c) }, label: "גמל-נט" },
   pension: { resource: "6d47d6b5-cb08-488b-b333-f1e717b1e1bd", label: "פנסיה-נט" },
   insurance: { resource: "c6c62cc7-fe02-4b18-8f3e-813abfbb4647", label: "ביטוח-נט" },
 };
@@ -97,7 +108,7 @@ const COMPANIES: [RegExp, string][] = [
   [/^מיטב/, "מיטב"], [/^מור /, "מור"], [/^הפניקס/, "הפניקס"], [/^אנליסט/, "אנליסט"], [/^כלל /, "כלל"],
   [/^ילין לפידות/, "ילין לפידות"], [/^אלטשולר שחם/, "אלטשולר שחם"], [/^הראל/, "הראל"], [/^מגדל/, "מגדל"],
   [/^מנורה מבטחים/, "מנורה מבטחים"], [/^איילון/, "איילון"], [/^אינפיניטי/, "אינפיניטי"],
-  [/^הכשרה/, "הכשרה"], [/ישיר|איי\.? ?די\.? ?איי/, "ישיר"],
+  [/^הכשרה/, "הכשרה"], [/ישיר|איי\.? ?די\.? ?איי/, "ישיר"], [/^גלובלנט/, "גלובלנט"],
 ];
 /** החברות המובילות בקרנות השתלמות (לשמירה על הסדר הקיים) */
 export const LEADING = ["מיטב", "מור", "הפניקס", "אנליסט", "כלל", "ילין לפידות", "אלטשולר שחם", "הראל", "מגדל", "מנורה מבטחים", "איילון", "אינפיניטי"];
@@ -111,9 +122,16 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const fixName = (s: string) => s.replace(/s1;p/gi, "S&P").replace(/\s+/g, " ").trim();
 
 /** שם המסלול בלי שם החברה/הקרן ומילים כלליות */
-function trackName(name: string, company: string, parent = "") {
+function trackName(name: string, company: string, parent = "", kupot = false) {
   let t = name;
   if (parent) t = t.replace(new RegExp(esc(fixName(parent))), " ");
+  // קופות גמל: סוג הקופה כבר מופיע בבחירת הסוג — לא חוזרים עליו בשם המסלול
+  if (kupot) t = t
+    .replace(/קופת גמל לחיסכון,? קופת גמל לתגמולים וקופת גמל אישית לפיצויים/g, " ")
+    .replace(/(מסלול\s+)?ל?חוסכים המעדיפים סיכון (מועט|בינוני|מוגבר|גבוה)/g, "סיכון $2")
+    .replace(/(אחר\s+)?חיסכון לכל ילד|לחיסכון ארוך טווח לילד/g, " ")
+    .replace(/קופת גמל להשקעה לחיסכון ארוך טווח לילד|קופת גמל להשקעה|גמל להשקעה|קופת גמל|חיסכון לילד|מרכזית לפיצויים|קמ["״]פ|מסלולית/g, " ")
+    .replace(/(^|\s)גמל(?=\s|$|-)/g, " ");
   const first = esc(company.split(" ")[0]);
   t = t
     // שם החברה בתחילת השם — רק כמילה שלמה ("כלל" לא נחתך מתוך "כללי")
@@ -138,6 +156,14 @@ function trackName(name: string, company: string, parent = "") {
 function groupOfficial(spec: string, sub: string): string {
   const s = `${spec}|${sub}`;
   if (sub === "כללי") return "כללי";
+  // קופות גמל: מסלולי גיל, מסלולי סיכון בחיסכון לכל ילד, ומסלולים סולידיים
+  if (/^עד 50$/.test(sub)) return "לבני 50 ומטה";
+  if (/^50\s*-\s*60$/.test(sub)) return "לבני 50–60";
+  if (/^60 ומעלה$/.test(sub)) return "לבני 60 ומעלה";
+  if (/סיכון מועט/.test(sub)) return "סיכון מועט";
+  if (/סיכון בינוני/.test(sub)) return "סיכון בינוני";
+  if (/סיכון (גבוה|מוגבר)/.test(sub)) return "סיכון מוגבר";
+  if (/ללא מניות|עד \d+% מניות/.test(sub)) return "סולידי (מעט מניות)";
   if (/s&p 500/i.test(sub)) return "S&P 500";
   if (/מניות/.test(sub) && !/משולב/.test(sub)) return "מניות";
   if (/אג["״]?ח|אשראי/.test(sub)) return "אג״ח ואשראי";
@@ -175,6 +201,7 @@ function segmentOf(kind: Kind, r: Rec): string {
   const c = String(r.FUND_CLASSIFICATION ?? "");
   if (kind === "pension") return c === "קרנות חדשות" ? "פנסיה מקיפה" : "פנסיה כללית (משלימה)";
   if (kind === "insurance") return /2004/.test(c) ? "פוליסות מ-2004" : /1992/.test(c) ? "פוליסות 1992–2003" : /1990/.test(c) ? "פוליסות 1990–1991" : c;
+  if (kind === "kupot") { const c2 = String(r.FUND_CLASSIFICATION ?? ""); return KUPOT_TYPES.find(([k]) => k === c2)?.[1] ?? c2; }
   return "";
 }
 
@@ -210,13 +237,14 @@ export async function getSavings(kind: Kind): Promise<FundsData> {
     const company = shortCompany(String((kind === "insurance" ? r.PARENT_COMPANY_NAME : r.MANAGING_CORPORATION) ?? ""));
     const series = [...monthly.map((m) => m.get(id) ?? null), num(r.MONTHLY_YIELD)];
     const y1 = series.every((x) => x != null) ? Math.round((series.reduce((a, x) => a * (1 + x! / 100), 1) - 1) * 10000) / 100 : null;
-    const population = kind === "gemel" ? String(r.TARGET_POPULATION ?? "") : "כלל האוכלוסיה";
+    const gm = kind === "gemel" || kind === "kupot";
+    const population = gm ? String(r.TARGET_POPULATION ?? "") : "כלל האוכלוסיה";
     return {
       id,
       name,
-      track: trackName(name, company, kind === "gemel" ? "" : String(r.PARENT_COMPANY_NAME ?? "")),
+      track: trackName(name, company, gm ? "" : String(r.PARENT_COMPANY_NAME ?? ""), kind === "kupot"),
       company,
-      group: kind === "gemel" ? groupOfficial(String(r.SPECIALIZATION ?? ""), String(r.SUB_SPECIALIZATION ?? "")) : groupByName(name),
+      group: gm ? groupOfficial(String(r.SPECIALIZATION ?? ""), String(r.SUB_SPECIALIZATION ?? "")) : groupByName(name),
       segment: segmentOf(kind, r),
       open: population === "כלל האוכלוסיה",
       population,

@@ -12,6 +12,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     page("/sports-tables", 0.6, "daily"),
     page("/rain", 0.6, "daily"),
     page("/funds", 0.5, "weekly"),
+    page("/kupot-gemel", 0.5, "weekly"),
     page("/pension", 0.5, "weekly"),
     page("/tomer-shkolnik", 0.8),
     page("/guy-shkolnik", 0.8),

@@ -29,8 +29,8 @@ const RANGE: Partial<Record<keyof Fund, [number, number]>> = {
   liquid: [0, 100],
 };
 
-/** מינימום מסלולים בחודש מלא — קרנות השתלמות ~245, פנסיה ~293, ביטוח מנהלים ~201 */
-export const MIN_BY_KIND = { gemel: 200, pension: 230, insurance: 160 } as const;
+/** מינימום מסלולים בחודש מלא — קרנות השתלמות ~245, קופות גמל ~523, פנסיה ~293, ביטוח מנהלים ~201 */
+export const MIN_BY_KIND = { gemel: 200, kupot: 430, pension: 230, insurance: 160 } as const;
 export const MIN_FUNDS = MIN_BY_KIND.gemel;
 /** סטייה מותרת בהצלבת מתחילת השנה (נקודות אחוז) — עיגול התשואות החודשיות לשתי ספרות */
 export const YTD_TOLERANCE = 0.15;
