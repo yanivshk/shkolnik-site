@@ -245,3 +245,7 @@ body:has(.sea-text) main .text-\[15px\] { font-size: 17.25px; }
 
 /* מפת המכ״ם בדף הגשם: נכנסת כולה במסך הראשון (כולל גשם אצלי, ציר הזמן והמקרא); ההיסט נמדד בדפדפן */
 .rain-map-h { height: clamp(220px, calc(100svh - var(--rain-map-off, 500px)), 520px); }
+
+/* קניות: הסל השלם הזול ביותר — רקע עדין ומיוחד (ירוק-זהב רך עם ברק) */
+.full-best { background: linear-gradient(135deg, #f1fbf5 0%, #ffffff 45%, #fff8dc 100%); box-shadow: 0 14px 34px -20px rgba(31, 154, 99, 0.65); }
+.full-best::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120px 60px at 92% 0%, rgba(255, 210, 63, 0.28), transparent 70%); }
