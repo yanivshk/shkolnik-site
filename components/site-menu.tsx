@@ -9,6 +9,7 @@ export const MENU = [
   { href: "/rain", label: "גשם גשם מטפטף" },
   { href: "/sports-tables", label: "טבלאות ספורט" },
   { href: "/funds", label: "קרנות השתלמות" },
+  { href: "/kupot-gemel", label: "קופות גמל" },
   { href: "/pension", label: "פנסיה - ביטוח מנהלים" },
   { href: "/shopping", label: "קניות" },
   { href: "/ai-tools", label: "כלי AI" },
