@@ -184,11 +184,11 @@ export function isStale(s: { fileAt: string | null }, now = Date.now()): boolean
   return !s.fileAt || now - Date.parse(s.fileAt) > MAX_AGE_H * 3600_000;
 }
 
-/** טעינת כמה סניפים במקביל (עד 6 בכל פעם) */
+/** טעינת כמה סניפים במקביל (עד 10 בכל פעם — טעינה ראשונה של עיר גדולה צריכה להיגמר תוך דקה) */
 export async function loadStores(refs: StoreRef[]) {
   const out: Awaited<ReturnType<typeof loadStore>>[] = new Array(refs.length);
   let i = 0;
-  await Promise.all(Array.from({ length: Math.min(6, refs.length) }, async () => { while (i < refs.length) { const k = i++; out[k] = await loadStore(refs[k]); } }));
+  await Promise.all(Array.from({ length: Math.min(10, refs.length) }, async () => { while (i < refs.length) { const k = i++; out[k] = await loadStore(refs[k]); } }));
   return out;
 }
 
