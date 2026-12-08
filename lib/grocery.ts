@@ -150,7 +150,8 @@ const packedStore = unstable_cache(
   async (chainKey: string, store: string): Promise<Packed> => {
     const chain = CHAIN.get(chainKey);
     if (!chain) throw new Error("unknown chain");
-    const f = await fetchStore(chain, store);
+    // ניסיון נוסף אחד: הורדה איטית או ניתוק רגעי מאתר הרשת
+    const f = await fetchStore(chain, store).catch(() => fetchStore(chain, store));
     const items = parsePrices(f.prices.text);
     if (items.codes.length < 50) throw new Error(`${chainKey} ${store}: only ${items.codes.length} items`);
     const known = new Set(items.codes);
