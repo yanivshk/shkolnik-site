@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GROCERY_CITIES, GroceryCompare, ProductPicker, type GroceryCity, type GroceryMode, type Product } from "@/components/grocery-compare";
+import { loadSaved, SavedListsSheet, SaveListDialog, storeSaved, type SavedList } from "@/components/saved-lists";
 
 /** רשימת קניות אישית: נשמרת בדפדפן של המכשיר הזה (localStorage), בלי שרת ובלי חשבון */
 
@@ -43,6 +44,28 @@ export function ShoppingList() {
   }, []);
   useEffect(() => { if (ready) try { localStorage.setItem(CMP_KEY, JSON.stringify({ city, mode, open: cmpOpen })); } catch { /* ignore */ } }, [city, mode, cmpOpen, ready]);
   const closePicker = useCallback(() => setPicking(null), []);
+  // רשימות שמורות
+  const [saved, setSavedState] = useState<SavedList[]>([]);
+  const [dialog, setDialog] = useState<"save" | "lists" | null>(null);
+  const closeDialog = useCallback(() => setDialog(null), []);
+  useEffect(() => { setSavedState(loadSaved()); }, []);
+  const setSaved = (l: SavedList[]) => { setSavedState(l); storeSaved(l); };
+  const useList = (l: SavedList, mode: "replace" | "add") => {
+    const fresh = l.items.map((i) => ({ id: uid(), name: i.name, qty: i.qty, done: false, ...(i.product ? { product: i.product } : {}) }));
+    if (mode === "replace") setItems(fresh);
+    else setItems((cur) => {
+      const out = [...cur];
+      for (const n of fresh) {
+        const k = out.findIndex((x) => x.name === n.name);
+        if (k < 0) out.unshift(n);
+        else out[k] = { ...out[k], done: false, qty: Math.max(out[k].qty, n.qty), product: out[k].product ?? n.product };
+      }
+      return out;
+    });
+    setSaved(saved.map((x) => (x.id === l.id ? { ...x, usedAt: new Date().toISOString() } : x)));
+    setDialog(null);
+    setNote(mode === "replace" ? `נטענה „${l.name}“` : `נוספה „${l.name}“`);
+  };
   useEffect(() => { if (ready) try { localStorage.setItem(KEY, JSON.stringify(items)); } catch { /* מצב פרטי — הרשימה תישאר עד סגירת הדף */ } }, [items, ready]);
   useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(null), 2200); return () => clearTimeout(t); }, [note]);
 
@@ -101,6 +124,22 @@ export function ShoppingList() {
         </div>
       </section>
 
+      {/* רשימות שמורות */}
+      {ready && (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => setDialog("save")} disabled={!items.length} className="flex items-center justify-center gap-1.5 rounded-xl border border-royal/15 bg-white px-3 py-2 text-[14px] font-bold text-royal shadow-[0_8px_20px_-16px_rgba(19,48,110,.6)] disabled:opacity-50">
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 3h11l3 3v15H5zM8 3v6h8V3M8 21v-7h8v7" /></svg>
+            שמירת הרשימה
+          </button>
+          <button type="button" onClick={() => setDialog("lists")} className="flex items-center justify-center gap-1.5 rounded-xl border border-royal/15 bg-white px-3 py-2 text-[14px] font-bold text-royal shadow-[0_8px_20px_-16px_rgba(19,48,110,.6)]">
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 8v4l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" /></svg>
+            הרשימות שלי{saved.length ? ` (${saved.length})` : ""}
+          </button>
+        </div>
+      )}
+      {dialog === "save" && <SaveListDialog items={items.map((i) => ({ name: i.name, qty: i.qty, ...(i.product ? { product: i.product } : {}) }))} lists={saved} onClose={closeDialog} onSave={(l, name) => { setSaved(l); setDialog(null); setNote(`„${name}“ נשמרה`); }} />}
+      {dialog === "lists" && <SavedListsSheet lists={saved} setLists={setSaved} hasCurrent={items.length > 0} onUse={useList} onClose={closeDialog} />}
+
       {/* לקנות */}
       <div className="mb-2 mt-5 flex items-center justify-between gap-2">
         <h2 className="text-[19px] font-extrabold text-navy">לקנות <span className="text-[14px] font-bold text-muted">({todo.length})</span></h2>
@@ -110,7 +149,6 @@ export function ShoppingList() {
               <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3v12M8 7l4-4 4 4" /><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2" /></svg>
               שליחת הרשימה
             </button>
-            {note && <span role="status" className="absolute left-0 top-full z-10 mt-1.5 whitespace-nowrap rounded-lg bg-navy px-2.5 py-1 text-[12px] font-bold text-white shadow-lg">{note}</span>}
           </span>
         )}
       </div>
@@ -193,8 +231,10 @@ export function ShoppingList() {
         </div>
       )}
 
+      {note && <p role="status" className="fixed inset-x-0 bottom-6 z-[60] mx-auto w-fit max-w-[90vw] rounded-xl bg-navy px-4 py-2 text-[14px] font-bold text-white shadow-[0_12px_30px_-10px_rgba(11,26,63,.8)]">{note}</p>}
+
       <p className="mb-6 mt-4 rounded-xl bg-gold-soft/60 px-3 py-2 text-[11.5px] leading-relaxed text-ink/80">
-        הרשימה נשמרת בדפדפן של המכשיר הזה בלבד. כדי לשלוח אותה למישהו, לחצו על „שליחת הרשימה“. בהשוואת המחירים נשלחים לשרת רק קודי המוצרים והכמויות.
+        הרשימה והרשימות השמורות נשמרות בדפדפן של המכשיר הזה בלבד. כדי לשלוח אותה למישהו, לחצו על „שליחת הרשימה“. בהשוואת המחירים נשלחים לשרת רק קודי המוצרים והכמויות.
       </p>
     </div>
   );
