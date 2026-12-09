@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { OWNER_FULL_NAME, OWNER_FULL_NAME_EN, SEARCH_SNIPPET, SITE_NAME, SITE_URL } from "@/lib/config";
+import { ScrollTrack } from "@/components/scroll-track";
 
 const isPublic = process.env.SITE_PUBLIC === "true";
 
@@ -66,6 +67,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(personJsonLd) }} />
         {/* תוכן העמוד לא נכנס לקטע התיאור בגוגל — כך מוצג רק התיאור "מה זה הפועל?" */}
         <div data-nosnippet className="contents">{children}</div>
+        {/* פס גלילה בצד ימין בכל הדפים */}
+        <ScrollTrack />
       </body>
     </html>
   );
