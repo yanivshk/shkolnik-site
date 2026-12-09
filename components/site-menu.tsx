@@ -131,12 +131,12 @@ export function SiteMenu({ large = false }: { /** כפתור גדול ובולט
                 <Ico d="M5 12h14M13 6l6 6-6 6" className="h-4 w-4" />
                 לעמוד הבית
               </a>
-              {/* בית ושיתוף: קפסולה אחת עם מפריד — בית לבן, שיתוף בגוון זהב, כדי שלא יתבלבלו */}
-              <span className="flex items-center gap-1 rounded-[18px] bg-white/70 p-1 shadow-[0_10px_24px_-18px_rgba(19,48,110,.7)] ring-1 ring-royal/10">
-                <ShareButton className="h-10 w-10" look="rounded-[14px] bg-gradient-to-br from-gold to-[#ffe27a] text-navy shadow-[inset_0_1px_0_rgba(255,255,255,.8),0_6px_14px_-8px_rgba(185,140,0,.8)]" />
-                <span className="h-6 w-px bg-gradient-to-b from-transparent via-royal/25 to-transparent" aria-hidden />
-                <a href="/" aria-label="מסך הבית" className="grid h-10 w-10 place-items-center rounded-[14px] bg-white text-royal shadow-[inset_0_0_0_1px_rgba(29,74,168,.12)]">
-                  <Ico d="M3 11 12 4l9 7v9H3zM9 20v-6h6v6" className="h-5 w-5" />
+              {/* בית ושיתוף: קפסולה אחת, מרווח נוח ומפריד דק ביניהם */}
+              <span className="flex items-center gap-2.5 rounded-[20px] bg-white/70 p-1.5 shadow-[0_10px_24px_-18px_rgba(19,48,110,.7)] ring-1 ring-royal/10">
+                <ShareButton className="h-11 w-11" look="rounded-[15px] bg-white text-royal shadow-[inset_0_0_0_1px_rgba(29,74,168,.12)]" />
+                <span className="h-7 w-px bg-gradient-to-b from-transparent via-royal/25 to-transparent" aria-hidden />
+                <a href="/" aria-label="מסך הבית" className="grid h-11 w-11 place-items-center rounded-[15px] bg-white text-royal shadow-[inset_0_0_0_1px_rgba(29,74,168,.12)]">
+                  <Ico d="M3 11 12 4l9 7v9H3zM9 20v-6h6v6" className="h-[26px] w-[26px]" />
                 </a>
               </span>
             </div>
