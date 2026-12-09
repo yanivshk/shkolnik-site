@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { ShareButton } from "@/components/share-button";
 
 /** כל דפי האתר (רשימה שטוחה — משמשת גם את כפתור השיתוף לשם הדף) */
 export const MENU = [
@@ -106,16 +107,21 @@ export function SiteMenu() {
                 <Ico d="M5 12h14M13 6l6 6-6 6" className="h-4 w-4" />
                 לעמוד הבית
               </a>
-              <a href="/" aria-label="מסך הבית" className="grid h-10 w-10 place-items-center rounded-2xl bg-white/80 text-royal ring-1 ring-royal/10">
-                <Ico d="M3 11 12 4l9 7v9H3zM9 20v-6h6v6" className="h-5 w-5" />
-              </a>
+              {/* בית ושיתוף: קפסולה אחת עם מפריד — בית לבן, שיתוף בגוון זהב, כדי שלא יתבלבלו */}
+              <span className="flex items-center gap-1 rounded-[18px] bg-white/70 p-1 shadow-[0_10px_24px_-18px_rgba(19,48,110,.7)] ring-1 ring-royal/10">
+                <ShareButton className="h-10 w-10" look="rounded-[14px] bg-gradient-to-br from-gold to-[#ffe27a] text-navy shadow-[inset_0_1px_0_rgba(255,255,255,.8),0_6px_14px_-8px_rgba(185,140,0,.8)]" />
+                <span className="h-6 w-px bg-gradient-to-b from-transparent via-royal/25 to-transparent" aria-hidden />
+                <a href="/" aria-label="מסך הבית" className="grid h-10 w-10 place-items-center rounded-[14px] bg-white text-royal shadow-[inset_0_0_0_1px_rgba(29,74,168,.12)]">
+                  <Ico d="M3 11 12 4l9 7v9H3zM9 20v-6h6v6" className="h-5 w-5" />
+                </a>
+              </span>
             </div>
 
             {GROUPS.map((g) => {
               const gt = TINT[g.tint];
               return (
                 <section key={g.title} className="mb-5" aria-label={g.title}>
-                  <h2 className="mb-3 flex items-center gap-2 px-1 text-[17px] font-black" style={{ color: gt.ink }}>
+                  <h2 className={`mb-3 flex items-center gap-2 px-1 font-black ${g.tint === "family" ? "text-[17px]" : "text-[22px]"}`} style={{ color: gt.ink }}>
                     {g.title}
                     <span className="h-px flex-1" style={{ background: `linear-gradient(90deg, transparent, ${gt.glow})` }} />
                     <span className="text-[13px] font-bold text-faint">{g.items.length}</span>
