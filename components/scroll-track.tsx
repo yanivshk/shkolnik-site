@@ -1,12 +1,26 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { usePathname } from "next/navigation";
 
 /**
  * פס גלילה בצד ימין (כמו פס הגלילה של הדפדפן): גודל הפס יחסי לאורך הדף — קבוע בזמן הגלילה —
  * והוא זז מלמעלה למטה לפי מיקום הגלילה. בלי target: גלילת הדף; עם target: גלילה בתוך אלמנט (התפריט).
+ * בעמוד הבית — אין פס שלנו, ופס הגלילה של הדפדפן נשאר גלוי. בשאר הדפים פס הדפדפן מוסתר (מחלקה hide-native-scroll על html).
  */
-export function ScrollTrack({ target, z = 60 }: { target?: RefObject<HTMLElement | null>; z?: number }) {
+export function ScrollTrack(props: { target?: RefObject<HTMLElement | null>; z?: number }) {
+  const path = usePathname();
+  const home = !props.target && path === "/";
+  useEffect(() => {
+    if (props.target || home) return;
+    const root = document.documentElement;
+    root.classList.add("hide-native-scroll");
+    return () => root.classList.remove("hide-native-scroll");
+  }, [home, props.target]);
+  return home ? null : <Track {...props} />;
+}
+
+function Track({ target, z = 60 }: { target?: RefObject<HTMLElement | null>; z?: number }) {
   const [s, setS] = useState<{ top: number; h: number } | null>(null);
   const [active, setActive] = useState(false);
   const idle = useRef<ReturnType<typeof setTimeout> | null>(null);
