@@ -70,7 +70,7 @@ function Ico({ d, className }: { d: string; className: string }) {
   return <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
 }
 
-/** כפתור תפריט (☰) שפותח מסך אריחים מלא: כל הדפים לפי נושא, הדף הנוכחי מסומן */
+/** כפתור תפריט (☰) שפותח מסך אריחים מלא: כל הדפים לפי נושא, הדף הנוכחי מסומן. יציאה: "לעמוד הבית", כפתור הבית, Escape או מעבר לדף */
 export function SiteMenu() {
   const [open, setOpen] = useState(false);
   const [path, setPath] = useState("");
@@ -102,28 +102,23 @@ export function SiteMenu() {
           <div className="tiles-aura" aria-hidden />
           <nav className="relative mx-auto max-w-xl px-4 pb-10" style={{ paddingTop: "calc(16px + env(safe-area-inset-top, 0px))" }}>
             <div className="mb-4 flex items-center justify-between gap-2">
-              <span className="flex items-baseline gap-2">
-                <span className="text-[21px] font-black text-navy">כל הדפים</span>
-                <span className="text-[12px] font-bold text-muted">{MENU.length} דפים · {GROUPS.length} נושאים</span>
-              </span>
-              <span className="flex items-center gap-2">
-                <a href="/" aria-label="לעמוד הבית" className="grid h-10 w-10 place-items-center rounded-2xl bg-white/80 text-royal ring-1 ring-royal/10">
-                  <Ico d="M3 11 12 4l9 7v9H3zM9 20v-6h6v6" className="h-5 w-5" />
-                </a>
-                <button type="button" onClick={() => setOpen(false)} aria-label="סגירת תפריט" className="grid h-10 w-10 place-items-center rounded-2xl bg-white/80 text-navy ring-1 ring-royal/10">
-                  <Ico d="M6 6l12 12M18 6 6 18" className="h-5 w-5" />
-                </button>
-              </span>
+              <a href="/" className="flex items-center gap-2 text-[15px] font-bold text-royal">
+                <Ico d="M5 12h14M13 6l6 6-6 6" className="h-4 w-4" />
+                לעמוד הבית
+              </a>
+              <a href="/" aria-label="מסך הבית" className="grid h-10 w-10 place-items-center rounded-2xl bg-white/80 text-royal ring-1 ring-royal/10">
+                <Ico d="M3 11 12 4l9 7v9H3zM9 20v-6h6v6" className="h-5 w-5" />
+              </a>
             </div>
 
             {GROUPS.map((g) => {
               const gt = TINT[g.tint];
               return (
                 <section key={g.title} className="mb-5" aria-label={g.title}>
-                  <h2 className="mb-2.5 flex items-center gap-2 px-1 text-[12.5px] font-extrabold" style={{ color: gt.ink }}>
+                  <h2 className="mb-3 flex items-center gap-2 px-1 text-[17px] font-black" style={{ color: gt.ink }}>
                     {g.title}
                     <span className="h-px flex-1" style={{ background: `linear-gradient(90deg, transparent, ${gt.glow})` }} />
-                    <span className="text-faint">{g.items.length}</span>
+                    <span className="text-[13px] font-bold text-faint">{g.items.length}</span>
                   </h2>
                   <div className="grid grid-cols-3 gap-3">
                     {g.items.map((it) => {
@@ -135,7 +130,7 @@ export function SiteMenu() {
                           href={it.href}
                           onClick={() => setOpen(false)}
                           aria-current={cur ? "page" : undefined}
-                          className={`tile tile-light tile-raised relative flex min-h-[132px] flex-col justify-between overflow-hidden rounded-[22px] p-3 ${cur ? "tile-cur" : ""}`}
+                          className={`tile tile-light tile-raised relative flex min-h-[140px] flex-col justify-between overflow-hidden rounded-[22px] p-3 ${cur ? "tile-cur" : ""}`}
                           style={{ ["--ink" as string]: t.ink, ["--tint" as string]: t.bg, ["--glow" as string]: t.glow }}
                         >
                           <span className="tile-shine" aria-hidden />
@@ -144,7 +139,7 @@ export function SiteMenu() {
                             {cur ? <span className="rounded-full bg-gold px-1.5 py-0.5 text-[9.5px] font-black text-navy">כאן</span> : <span className="tile-arrow text-[13px]" aria-hidden>↖</span>}
                           </span>
                           <span className="relative">
-                            <span className="block text-[15.5px] font-extrabold leading-tight text-ink">{label(it.href)}</span>
+                            <span className="block text-[17.5px] font-black leading-[1.15] text-ink">{label(it.href)}</span>
                             {HINT[it.href] && <span className="tile-hint mt-1 inline-flex items-center gap-1 text-[11.5px] font-bold"><span className="tile-dot" />{HINT[it.href]}</span>}
                           </span>
                         </a>
