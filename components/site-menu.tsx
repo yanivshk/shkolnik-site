@@ -61,7 +61,7 @@ const HINT: Record<string, string> = {
 const label = (href: string) => MENU.find((m) => m.href === href)?.label ?? href;
 /** אריח לקישור חיצוני: name — שם האריח (אינו דף באתר, ולכן אינו ב-MENU) */
 const GROUPS: { title: string; tint: string; items: { href: string; tint?: string; name?: string; external?: boolean }[] }[] = [
-  { title: "מזג אוויר ולוח שנה", tint: "weather", items: [{ href: "/rain" }, { href: "/sea" }, { href: "/hebrew-calendar", tint: "cal" }, { href: "https://calendar.2net.co.il/", tint: "cal", name: "לוח שנה נסיון", external: true }] },
+  { title: "מזג אוויר ולוח שנה", tint: "weather", items: [{ href: "/rain" }, { href: "/sea" }, { href: "https://calendar.2net.co.il/", tint: "cal", name: "לוח שנה", external: true }] },
   { title: "ספורט", tint: "sport", items: [{ href: "/sports-tables" }] },
   { title: "כסף וחיסכון", tint: "money", items: [{ href: "/funds" }, { href: "/kupot-gemel" }, { href: "/pension" }, { href: "/shopping", tint: "shop" }] },
   { title: "כלים", tint: "tools", items: [{ href: "/ai-tools" }, { href: "/support-tools" }] },
