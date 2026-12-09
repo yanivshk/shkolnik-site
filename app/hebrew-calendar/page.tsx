@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { pageOpenGraph } from "@/lib/share";
 import { SubPage } from "@/components/subpage";
+import { HebrewToday } from "@/components/hebrew-today";
 
 export const metadata: Metadata = {
   title: "לוח שנה עברי",
@@ -19,6 +20,8 @@ const SOURCE = "https://calendar.2net.co.il/";
 export default function Page() {
   return (
     <SubPage title="לוח שנה עברי" subtitle="לוח עברי-לועזי חי — חגים, זמני שבת ופרשה" eyebrow="Hebrew Calendar">
+      {/* כרטיס נוסף: התאריך של היום וכפתור ללוח המלא — 2net חוסם כרגע את ההטמעה שמתחת */}
+      <div className="mb-4"><HebrewToday source={SOURCE} /></div>
       <div className="glass overflow-hidden rounded-[var(--radius-card)]">
         <iframe
           src={SOURCE}
