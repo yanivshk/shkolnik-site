@@ -55,12 +55,13 @@ const TINT: Record<string, Tint> = {
 const HINT: Record<string, string> = {
   "/rain": "מכ״ם ותחזית", "/sea": "גלים ורוח", "/hebrew-calendar": "חגים ופרשה", "/sports-tables": "ליגות ותוצאות",
   "/funds": "תשואות", "/kupot-gemel": "כל הסוגים", "/pension": "דירוג", "/shopping": "איפה הכי זול",
-  "/ai-tools": "כלים חינמיים", "/support-tools": "השתלטות מרחוק", "/articles": "פרופילים וכתבות",
+  "/ai-tools": "כלים חינמיים", "https://calendar.2net.co.il/": "באתר 2net", "/support-tools": "השתלטות מרחוק", "/articles": "פרופילים וכתבות",
 };
 
 const label = (href: string) => MENU.find((m) => m.href === href)?.label ?? href;
-const GROUPS: { title: string; tint: string; items: { href: string; tint?: string }[] }[] = [
-  { title: "מזג אוויר ולוח שנה", tint: "weather", items: [{ href: "/rain" }, { href: "/sea" }, { href: "/hebrew-calendar", tint: "cal" }] },
+/** אריח לקישור חיצוני: name — שם האריח (אינו דף באתר, ולכן אינו ב-MENU) */
+const GROUPS: { title: string; tint: string; items: { href: string; tint?: string; name?: string; external?: boolean }[] }[] = [
+  { title: "מזג אוויר ולוח שנה", tint: "weather", items: [{ href: "/rain" }, { href: "/sea" }, { href: "/hebrew-calendar", tint: "cal" }, { href: "https://calendar.2net.co.il/", tint: "cal", name: "לוח שנה נסיון", external: true }] },
   { title: "ספורט", tint: "sport", items: [{ href: "/sports-tables" }] },
   { title: "כסף וחיסכון", tint: "money", items: [{ href: "/funds" }, { href: "/kupot-gemel" }, { href: "/pension" }, { href: "/shopping", tint: "shop" }] },
   { title: "כלים", tint: "tools", items: [{ href: "/ai-tools" }, { href: "/support-tools" }] },
@@ -159,17 +160,18 @@ export function SiteMenu({ large = false }: { /** כפתור גדול ובולט
                           key={it.href}
                           href={it.href}
                           onClick={() => setOpen(false)}
+                          {...(it.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
                           aria-current={cur ? "page" : undefined}
                           className={`tile tile-light tile-raised relative flex min-h-[140px] flex-col justify-between overflow-hidden rounded-[22px] p-3 ${cur ? "tile-cur" : ""}`}
                           style={{ ["--ink" as string]: t.ink, ["--tint" as string]: t.bg, ["--glow" as string]: t.glow }}
                         >
                           <span className="tile-shine" aria-hidden />
                           <span className="flex items-start justify-between">
-                            <span className="tile-orb grid h-12 w-12 place-items-center rounded-2xl"><Ico d={ICON[it.href] ?? PERSON} className="h-6 w-6" /></span>
+                            <span className="tile-orb grid h-12 w-12 place-items-center rounded-2xl"><Ico d={ICON[it.href] ?? (it.external ? ICON["/hebrew-calendar"] : PERSON)} className="h-6 w-6" /></span>
                             {cur ? <span className="rounded-full bg-gold px-1.5 py-0.5 text-[9.5px] font-black text-navy">כאן</span> : <span className="tile-arrow text-[13px]" aria-hidden>↖</span>}
                           </span>
                           <span className="relative">
-                            <span className="block text-[17.5px] font-black leading-[1.15] text-ink">{label(it.href)}</span>
+                            <span className="block text-[17.5px] font-black leading-[1.15] text-ink">{it.name ?? label(it.href)}</span>
                             {HINT[it.href] && <span className="tile-hint mt-1 inline-flex items-center gap-1 text-[11.5px] font-bold"><span className="tile-dot" />{HINT[it.href]}</span>}
                           </span>
                         </a>
