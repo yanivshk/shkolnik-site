@@ -313,6 +313,6 @@ body:has(.sea-text) main .text-\[15px\] { font-size: 17.25px; }
 .scroll-track-thumb { position: absolute; inset-inline: 0; top: 0; border-radius: 9999px; background: linear-gradient(180deg, #4f7fd6, #1d4aa8); opacity: .55; box-shadow: 0 0 8px rgba(79,127,214,.45); transition: opacity .25s ease, transform .08s linear; }
 .scroll-track-thumb.is-active { opacity: .95; }
 
-/* פס הגלילה של הדפדפן מוסתר — במקומו הפס שלנו (ScrollTrack), בדפים ובתפריט */
-html, .tiles-root { scrollbar-width: none; }
-html::-webkit-scrollbar, body::-webkit-scrollbar, .tiles-root::-webkit-scrollbar { display: none; width: 0; height: 0; }
+/* פס הגלילה של הדפדפן מוסתר — במקומו הפס שלנו (ScrollTrack): בכל הדפים מלבד עמוד הבית, ובתפריט */
+html.hide-native-scroll, .tiles-root { scrollbar-width: none; }
+html.hide-native-scroll::-webkit-scrollbar, html.hide-native-scroll body::-webkit-scrollbar, .tiles-root::-webkit-scrollbar { display: none; width: 0; height: 0; }
