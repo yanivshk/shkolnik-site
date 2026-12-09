@@ -5,7 +5,7 @@ import { MENU } from "@/components/site-menu";
 import { shareTitle } from "@/lib/share";
 
 /** כפתור שיתוף: משתף את הקישור לדף הנוכחי עם הטקסט "יניב שקולניק | שם הדף" (חלון השיתוף של הטלפון), ובמחשב מעתיק אותם */
-export function ShareButton({ className = "h-9 w-9" }: { className?: string }) {
+export function ShareButton({ className = "h-9 w-9", look }: { className?: string; /** מראה מלא במקום ברירת המחדל (למשל בתפריט) */ look?: string }) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -26,7 +26,7 @@ export function ShareButton({ className = "h-9 w-9" }: { className?: string }) {
 
   return (
     <span className="relative inline-flex">
-      <button type="button" onClick={share} aria-label="שיתוף הקישור לדף" className={`grid place-items-center rounded-xl border border-line bg-white/70 text-royal ${className}`}>
+      <button type="button" onClick={share} aria-label="שיתוף הקישור לדף" className={`grid place-items-center ${look ?? "rounded-xl border border-line bg-white/70 text-royal"} ${className}`}>
         {/* חץ יוצא מקופסה (כמו באייפון), גדול ב-15% מאייקון התפריט */}
         <svg viewBox="0 0 24 24" className="h-[23px] w-[23px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M12 3v12M8 7l4-4 4 4" /><path d="M8 10H6a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2" />
