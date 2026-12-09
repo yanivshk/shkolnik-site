@@ -72,7 +72,7 @@ function Ico({ d, className }: { d: string; className: string }) {
 }
 
 /** כפתור תפריט (☰) שפותח מסך אריחים מלא: כל הדפים לפי נושא, הדף הנוכחי מסומן. יציאה: "לעמוד הבית", כפתור הבית, Escape או מעבר לדף */
-export function SiteMenu() {
+export function SiteMenu({ large = false }: { /** כפתור גדול ובולט יותר (עמוד הבית) */ large?: boolean } = {}) {
   const [open, setOpen] = useState(false);
   const [path, setPath] = useState("");
 
@@ -93,9 +93,9 @@ export function SiteMenu() {
         onClick={() => setOpen(true)}
         aria-label="פתיחת תפריט"
         aria-expanded={open}
-        className="grid h-9 w-9 place-items-center rounded-xl border border-line bg-white/70 text-royal"
+        className={`grid place-items-center rounded-xl border bg-white/70 text-royal ${large ? "h-11 w-11 border-royal/20 shadow-[0_6px_16px_-8px_rgba(19,48,110,.55)]" : "h-9 w-9 border-line"}`}
       >
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+        <svg viewBox="0 0 24 24" className={large ? "h-6 w-6" : "h-5 w-5"} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 7h16M4 12h16M4 17h16" /></svg>
       </button>
 
       {open && createPortal(
@@ -121,7 +121,7 @@ export function SiteMenu() {
               const gt = TINT[g.tint];
               return (
                 <section key={g.title} className="mb-5" aria-label={g.title}>
-                  <h2 className={`mb-3 flex items-center gap-2 px-1 font-black ${g.tint === "family" ? "text-[17px]" : "text-[22px]"}`} style={{ color: gt.ink }}>
+                  <h2 className={`mb-3 flex items-center gap-2 px-1 font-black ${g.tint === "family" ? "text-[17px]" : "text-[31px] leading-tight"}`} style={{ color: gt.ink }}>
                     {g.title}
                     <span className="h-px flex-1" style={{ background: `linear-gradient(90deg, transparent, ${gt.glow})` }} />
                     <span className="text-[13px] font-bold text-faint">{g.items.length}</span>

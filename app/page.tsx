@@ -95,7 +95,7 @@ export default async function Home() {
             <span className="hidden text-[12px] text-muted sm:inline">{hebrewDate()}</span>
             <span className="h-4 w-px bg-line" />
             <Clock />
-            <SiteMenu />
+            <SiteMenu large />
           </div>
         </div>
       </header>
