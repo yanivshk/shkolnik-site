@@ -159,7 +159,8 @@ export function SiteMenu({ large = false }: { /** כפתור גדול ובולט
                         <a
                           key={it.href}
                           href={it.href}
-                          onClick={() => setOpen(false)}
+                          // קישור חיצוני נפתח בלשונית חדשה — התפריט נשאר פתוח, כך שבחזרה לאתר רואים אותו
+                          onClick={() => { if (!it.external) setOpen(false); }}
                           {...(it.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
                           aria-current={cur ? "page" : undefined}
                           className={`tile tile-light tile-raised relative flex min-h-[140px] flex-col justify-between overflow-hidden rounded-[22px] p-3 ${cur ? "tile-cur" : ""}`}
