@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ShareButton } from "@/components/share-button";
 
@@ -75,6 +75,30 @@ function Ico({ d, className }: { d: string; className: string }) {
 export function SiteMenu({ large = false }: { /** כפתור גדול ובולט יותר (עמוד הבית) */ large?: boolean } = {}) {
   const [open, setOpen] = useState(false);
   const [path, setPath] = useState("");
+  // מחוון גלילה: כמה מהתפריט נגלל (0–1), והאם יש בכלל מה לגלול
+  const scroller = useRef<HTMLDivElement>(null);
+  const [prog, setProg] = useState(0);
+  const [scrollable, setScrollable] = useState(false);
+  const measure = useCallback(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const max = el.scrollHeight - el.clientHeight;
+    setScrollable(max > 40);
+    setProg(max > 0 ? Math.min(1, el.scrollTop / max) : 0);
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    const id = requestAnimationFrame(measure);
+    window.addEventListener("resize", measure);
+    return () => { cancelAnimationFrame(id); window.removeEventListener("resize", measure); };
+  }, [open, measure]);
+  const atEnd = prog > 0.97;
+  const nudge = () => {
+    const el = scroller.current;
+    if (!el) return;
+    if (atEnd) el.scrollTo({ top: 0, behavior: "smooth" });
+    else el.scrollBy({ top: el.clientHeight * 0.75, behavior: "smooth" });
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -99,9 +123,9 @@ export function SiteMenu({ large = false }: { /** כפתור גדול ובולט
       </button>
 
       {open && createPortal(
-        <div className="tiles-root fixed inset-0 z-[80] overflow-y-auto overscroll-contain text-ink" role="dialog" aria-modal="true" aria-label="כל הדפים" dir="rtl">
+        <div ref={scroller} onScroll={measure} className="tiles-root fixed inset-0 z-[80] overflow-y-auto overscroll-contain text-ink" role="dialog" aria-modal="true" aria-label="כל הדפים" dir="rtl">
           <div className="tiles-aura" aria-hidden />
-          <nav className="relative mx-auto max-w-xl px-4 pb-10" style={{ paddingTop: "calc(16px + env(safe-area-inset-top, 0px))" }}>
+          <nav className="relative mx-auto max-w-xl px-4 pb-28" style={{ paddingTop: "calc(16px + env(safe-area-inset-top, 0px))" }}>
             <div className="mb-4 flex items-center justify-between gap-2">
               <a href="/" className="flex items-center gap-2 text-[15px] font-bold text-royal">
                 <Ico d="M5 12h14M13 6l6 6-6 6" className="h-4 w-4" />
@@ -121,7 +145,7 @@ export function SiteMenu({ large = false }: { /** כפתור גדול ובולט
               const gt = TINT[g.tint];
               return (
                 <section key={g.title} className="mb-5" aria-label={g.title}>
-                  <h2 className={`mb-3 flex items-center gap-2 px-1 font-black ${g.tint === "family" ? "text-[17px]" : "text-[31px] leading-tight"}`} style={{ color: gt.ink }}>
+                  <h2 className={`mb-3 flex items-center gap-2 px-1 font-black ${g.tint === "family" ? "text-[17px]" : "text-[26px] leading-tight"}`} style={{ color: gt.ink }}>
                     {g.title}
                     <span className="h-px flex-1" style={{ background: `linear-gradient(90deg, transparent, ${gt.glow})` }} />
                     <span className="text-[13px] font-bold text-faint">{g.items.length}</span>
@@ -156,6 +180,18 @@ export function SiteMenu({ large = false }: { /** כפתור גדול ובולט
               );
             })}
           </nav>
+
+          {/* מחוון גלילה: פס התקדמות בצד, וכפתור צף — חץ למטה כשיש עוד, וחץ למעלה בסוף התפריט */}
+          {scrollable && (
+            <>
+              <span className="scroll-rail" aria-hidden><span className="scroll-rail-fill" style={{ height: `${Math.max(6, prog * 100)}%` }} /></span>
+              <button type="button" onClick={nudge} aria-label={atEnd ? "חזרה לראש התפריט" : "גלילה למטה — יש עוד דפים"} className={`scroll-cue ${atEnd ? "scroll-cue-up" : ""}`} style={{ ["--p" as string]: prog }}>
+                <span className="scroll-cue-ring" aria-hidden />
+                <svg viewBox="0 0 24 24" className="scroll-cue-arrow h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 9l6 6 6-6" /></svg>
+                <span className="text-[13px] font-extrabold">{atEnd ? "לראש התפריט" : "יש עוד למטה"}</span>
+              </button>
+            </>
+          )}
         </div>,
         document.body,
       )}

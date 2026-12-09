@@ -291,3 +291,21 @@ body:has(.sea-text) main .text-\[15px\] { font-size: 17.25px; }
 .tile-raised.tile-light:active { transform: translateY(2px); box-shadow: inset 0 1.5px 0 #fff, 0 0 0 color-mix(in srgb, var(--ink) 22%, white 78%), 0 2px 6px -3px color-mix(in srgb, var(--ink) 30%, transparent); }
 .tile-raised .tile-arrow { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 9999px; background: color-mix(in srgb, var(--ink) 10%, white 90%); color: var(--ink); font-weight: 900; }
 .tile-raised.tile-cur { box-shadow: 0 0 0 2.5px #ffd23f, inset 0 1.5px 0 #fff, 0 4px 0 #e6b800, 0 22px 34px -16px rgba(185,140,0,.55); }
+
+/* תפריט: מחוון גלילה — פס התקדמות דק בצד שמאל, וכפתור צף בתחתית (למטה ↓ / בסוף: למעלה ↑) */
+.scroll-rail { position: fixed; left: 6px; top: 18%; bottom: 18%; width: 4px; border-radius: 9999px; background: rgba(29,74,168,.10); z-index: 81; }
+.scroll-rail-fill { position: absolute; inset: 0 0 auto 0; border-radius: 9999px; background: linear-gradient(180deg, #4f7fd6, #1d4aa8); transition: height .15s linear; box-shadow: 0 0 10px rgba(79,127,214,.5); }
+.scroll-cue { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 82;
+  display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px 9px 12px; border-radius: 9999px; color: #13306e;
+  background: rgba(255,255,255,.85); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: inset 0 0 0 1px rgba(29,74,168,.14), 0 14px 30px -14px rgba(19,48,110,.55); animation: cue-float 2.4s ease-in-out infinite; }
+.scroll-cue-ring { position: absolute; inset: -3px; border-radius: 9999px; padding: 2px; pointer-events: none;
+  background: conic-gradient(#ffd23f calc(var(--p) * 360deg), rgba(29,74,168,.12) 0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.scroll-cue-arrow { animation: cue-bounce 1.4s ease-in-out infinite; }
+.scroll-cue-up { background: linear-gradient(135deg, #13306e, #1d4aa8); color: #fff; box-shadow: 0 14px 30px -12px rgba(19,48,110,.8); }
+.scroll-cue-up .scroll-cue-arrow { transform: rotate(180deg); animation: cue-bounce-up 1.4s ease-in-out infinite; color: #ffd23f; }
+@keyframes cue-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -3px; } }
+@keyframes cue-bounce { 0%, 100% { transform: translateY(-1px); } 50% { transform: translateY(3px); } }
+@keyframes cue-bounce-up { 0%, 100% { transform: rotate(180deg) translateY(-1px); } 50% { transform: rotate(180deg) translateY(3px); } }
+@media (prefers-reduced-motion: reduce) { .scroll-cue, .scroll-cue-arrow, .scroll-cue-up .scroll-cue-arrow { animation: none; } }
