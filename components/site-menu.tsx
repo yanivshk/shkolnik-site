@@ -181,10 +181,10 @@ export function SiteMenu({ large = false }: { /** כפתור גדול ובולט
             })}
           </nav>
 
-          {/* מחוון גלילה: פס התקדמות בצד, וכפתור צף — חץ למטה כשיש עוד, וחץ למעלה בסוף התפריט */}
+          {/* מחוון גלילה: פס בגובה קבוע שזז לאורך המסילה בצד, וכפתור צף — חץ למטה כשיש עוד, וחץ למעלה בסוף התפריט */}
           {scrollable && (
             <>
-              <span className="scroll-rail" aria-hidden><span className="scroll-rail-fill" style={{ height: `${Math.max(6, prog * 100)}%` }} /></span>
+              <span className="scroll-rail" aria-hidden><span className="scroll-rail-fill" style={{ top: `${prog * 78}%` }} /></span>
               <button type="button" onClick={nudge} aria-label={atEnd ? "חזרה לראש התפריט" : "גלילה למטה — יש עוד דפים"} className={`scroll-cue ${atEnd ? "scroll-cue-up" : ""}`} style={{ ["--p" as string]: prog }}>
                 <span className="scroll-cue-ring" aria-hidden />
                 <svg viewBox="0 0 24 24" className="scroll-cue-arrow h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 9l6 6 6-6" /></svg>
