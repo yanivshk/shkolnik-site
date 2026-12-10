@@ -112,27 +112,27 @@ export function resetPositions(g: Game) {
     y: (i === 0 ? GATE.r - 1 : HOUSE.r) + 0.5,
     dir: i === 0 ? "left" : "up",
     mode: i === 0 ? "scatter" : "house",
-    releaseAt: [0, 2.5, 6, 10][i] / Math.min(2, 1 + (g.level - 1) * 0.15),
+    releaseAt: [0, 4, 9, 14][i] / Math.min(2, 1 + (g.level - 1) * 0.15),
   }));
   g.t = 0; g.modeClock = 0; g.fright = 0; g.chain = 0;
   g.state = "ready"; g.stateT = 0; g.bonus = null; g.popups = [];
 }
 
-/* ---------------- מהירויות (תאים לשנייה) ---------------- */
+/* ---------------- מהירויות (תאים לשנייה) — מכוונות לרמה נוחה: השחקן מהיר בבירור מהרודפים ---------------- */
 const lv = (g: Game) => Math.min(g.level - 1, 8);
-export const playerSpeed = (g: Game) => 7.2 + lv(g) * 0.25;
+export const playerSpeed = (g: Game) => 7.6 + lv(g) * 0.2;
 const chaserSpeed = (g: Game, ch: Chaser) => {
   if (ch.mode === "eyes") return 14;
-  if (ch.mode === "fright") return 4.4;
+  if (ch.mode === "fright") return 3.8;
   if (ch.mode === "house" || ch.mode === "leaving") return 3.5;
   const inTunnel = Math.floor(ch.y) === 9 && (ch.x < 4 || ch.x > COLS - 4);
   if (inTunnel) return 3.6;
-  return 6.6 + lv(g) * 0.35;
+  return 5.7 + lv(g) * 0.3;
 };
-export const frightTime = (g: Game) => Math.max(1.5, 7 - (g.level - 1) * 0.6);
+export const frightTime = (g: Game) => Math.max(3, 9 - (g.level - 1) * 0.5);
 
-/** לוח זמנים: פיזור/מרדף מתחלפים, ואחרי כ-80 שניות — מרדף בלבד */
-const SCHEDULE: [ChaserMode, number][] = [["scatter", 7], ["chase", 20], ["scatter", 7], ["chase", 20], ["scatter", 5], ["chase", Infinity]];
+/** לוח זמנים: פיזור/מרדף מתחלפים, ואחרי כ-60 שניות — מרדף בלבד */
+const SCHEDULE: [ChaserMode, number][] = [["scatter", 9], ["chase", 16], ["scatter", 9], ["chase", 16], ["scatter", 7], ["chase", Infinity]];
 function scheduledMode(t: number): ChaserMode {
   let acc = 0;
   for (const [m, d] of SCHEDULE) { acc += d; if (t < acc) return m; }
@@ -303,7 +303,7 @@ export function step(g: Game, dt: number, rnd: () => number = Math.random): Even
   // התנגשויות
   for (const ch of g.chasers) {
     if (ch.mode === "house" || ch.mode === "leaving" || ch.mode === "eyes") continue;
-    if (Math.hypot(p.x - ch.x, p.y - ch.y) < 0.65) {
+    if (Math.hypot(p.x - ch.x, p.y - ch.y) < 0.55) {
       if (ch.mode === "fright") {
         const pts = 200 * 2 ** g.chain; g.chain++;
         g.score += pts; ch.mode = "eyes"; ev.push("eat-chaser");
