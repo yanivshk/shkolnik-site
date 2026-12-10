@@ -316,3 +316,8 @@ body:has(.sea-text) main .text-\[15px\] { font-size: 17.25px; }
 /* פס הגלילה של הדפדפן מוסתר — במקומו הפס שלנו (ScrollTrack): בכל הדפים מלבד עמוד הבית, ובתפריט */
 html.hide-native-scroll, .tiles-root { scrollbar-width: none; }
 html.hide-native-scroll::-webkit-scrollbar, html.hide-native-scroll body::-webkit-scrollbar, .tiles-root::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+/* מבוך הזלילה: משטחי מגע (כמו במחשב נייד) */
+.pad { border: 1px solid rgba(29,74,168,.18); background-color: #f7f9ff;
+  background-image: linear-gradient(170deg, rgba(255,255,255,.9), rgba(232,239,252,.9)), radial-gradient(rgba(29,74,168,.12) 1px, transparent 1px); background-size: auto, 12px 12px;
+  box-shadow: inset 0 1.5px 0 #fff, inset 0 -6px 14px -10px rgba(19,48,110,.35), 0 10px 22px -16px rgba(19,48,110,.6); }
