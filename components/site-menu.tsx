@@ -15,7 +15,7 @@ export const MENU = [
   { href: "/kupot-gemel", label: "קופות גמל" },
   { href: "/pension", label: "פנסיה - ביטוח מנהלים" },
   { href: "/shopping", label: "קניות" },
-  { href: "/maze-munch", label: "מבוך הזלילה" },
+  { href: "/maze-munch", label: "Paci" },
   { href: "/ai-tools", label: "כלי AI" },
   { href: "/support-tools", label: "כלי תמיכה" },
   { href: "/articles", label: "מאמרים" },
