@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { COLS, MAZE, ROWS, newGame, setWant, step, type Dir, type Event, type Game } from "@/lib/maze-game";
+import { COLS, MAZE, ROWS, deserializeGame, newGame, serializeGame, setWant, step, type Dir, type Event, type Game } from "@/lib/maze-game";
 
 /**
  * "מבוך הזלילה" — מסך המשחק: ציור ב-canvas, דמויות מקוריות (רובוט "זוללון" ורודפים-כוכבים),
@@ -11,6 +11,7 @@ import { COLS, MAZE, ROWS, newGame, setWant, step, type Dir, type Event, type Ga
 const T = 20; // גודל משבצת בפיקסלים לוגיים
 const W = COLS * T, H = ROWS * T;
 const HI_KEY = "maze-munch-hi";
+const SAVE_KEY = "maze-munch-save";
 
 /* ---------------- צלילים מקוריים (Web Audio) ---------------- */
 class Sound {
@@ -38,6 +39,8 @@ class Sound {
   bonus() { [784, 988, 1318].forEach((f, i) => this.tone(f, 0.1, "triangle", 0.07, undefined, i * 0.07)); }
   death() { this.tone(660, 1.1, "sawtooth", 0.06, 70); }
   level() { [392, 523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.14, "square", 0.05, undefined, i * 0.11)); }
+  /** יציאה מהמשחק: עוצרים מיד כל צליל (כולל הזמזום) ומשהים את מנוע השמע */
+  silence() { this.frightHum(false); if (this.ctx?.state === "running") void this.ctx.suspend(); }
   start() { [330, 392, 494, 659, 587, 659].forEach((f, i) => this.tone(f, 0.16, "triangle", 0.07, undefined, i * 0.15)); }
   extra() { [1046, 1318, 1568].forEach((f, i) => this.tone(f, 0.09, "triangle", 0.06, undefined, i * 0.06)); }
   /** זמזום נמוך בזמן שהרודפים פגיעים */
@@ -189,20 +192,41 @@ export function MazeMunch() {
   const [muted, setMuted] = useState(false);
 
   const setP = (p: Phase) => { phaseRef.current = p; setPhase(p); };
-  useEffect(() => { sound.current = new Sound(); try { setHud((h) => ({ ...h, hi: Number(localStorage.getItem(HI_KEY)) || 0 })); setMuted(localStorage.getItem("maze-munch-mute") === "1"); } catch { /* ignore */ } }, []);
+  const [resumed, setResumed] = useState(false);
+  useEffect(() => {
+    sound.current = new Sound();
+    try {
+      const hi = Number(localStorage.getItem(HI_KEY)) || 0;
+      setHud((h) => ({ ...h, hi }));
+      setMuted(localStorage.getItem("maze-munch-mute") === "1");
+      // משחק שנשמר ביציאה הקודמת — מוצג מושהה עם אפשרות להמשיך
+      const saved = deserializeGame(localStorage.getItem(SAVE_KEY));
+      if (saved) { game.current = saved; setHud({ score: saved.score, hi: Math.max(hi, saved.score), lives: saved.lives, level: saved.level }); setResumed(true); setP("paused"); }
+    } catch { /* ignore */ }
+  }, []);
+  /** שמירת המשחק הנוכחי (אם הוא באמצע) — נקרא ביציאה מהדף או מהאפליקציה */
+  const save = useCallback(() => {
+    try {
+      const g = game.current;
+      if ((phaseRef.current === "running" || phaseRef.current === "paused") && g.state !== "over") localStorage.setItem(SAVE_KEY, serializeGame(g));
+      else localStorage.removeItem(SAVE_KEY);
+    } catch { /* ignore */ }
+  }, []);
   useEffect(() => { if (sound.current) { sound.current.muted = muted; if (muted) sound.current.frightHum(false); } try { localStorage.setItem("maze-munch-mute", muted ? "1" : "0"); } catch { /* ignore */ } }, [muted]);
 
   const start = useCallback(() => {
     sound.current?.unlock();
-    if (phaseRef.current === "over" || phaseRef.current === "intro") { game.current = newGame(); sound.current?.start(); }
+    if (phaseRef.current === "over" || phaseRef.current === "intro") { game.current = newGame(); sound.current?.start(); try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ } }
+    setResumed(false);
     setP("running");
   }, []);
   const turn = useCallback((d: Dir) => {
     if (phaseRef.current === "intro" || phaseRef.current === "over") start();
-    else if (phaseRef.current === "paused") setP("running");
+    else if (phaseRef.current === "paused") { sound.current?.unlock(); setResumed(false); setP("running"); }
     setWant(game.current, d);
   }, [start]);
-  const togglePause = useCallback(() => { if (phaseRef.current === "running") setP("paused"); else if (phaseRef.current === "paused") { sound.current?.unlock(); setP("running"); } }, []);
+  const togglePause = useCallback(() => { if (phaseRef.current === "running") setP("paused"); else if (phaseRef.current === "paused") { sound.current?.unlock(); setResumed(false); setP("running"); } }, []);
+  const newRound = useCallback(() => { setP("intro"); start(); }, [start]);
 
   // לולאת המשחק: צעד קבוע של 1/120 שנייה
   useEffect(() => {
@@ -218,7 +242,7 @@ export function MazeMunch() {
           acc -= 1 / 120;
           const ev = step(g, 1 / 120);
           for (const e of ev) play(e);
-          if (g.state === "over") { setP("over"); break; }
+          if (g.state === "over") { setP("over"); try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ } break; }
         }
         sound.current?.frightHum(g.fright > 0 && g.state === "play");
       } else sound.current?.frightHum(false);
@@ -239,10 +263,18 @@ export function MazeMunch() {
       ({ pellet: () => s.pellet(), power: () => s.power(), "eat-chaser": () => s.eatChaser(), death: () => { s.frightHum(false); s.death(); }, level: () => s.level(), bonus: () => s.bonus(), "extra-life": () => s.extra() })[e]();
     };
     raf = requestAnimationFrame(loop);
-    const vis = () => { if (document.hidden && phaseRef.current === "running") setP("paused"); };
+    // יציאה (מסך הבית, אפליקציה אחרת, נעילה, סגירה): השהיה, השתקה מיידית ושמירת המשחק
+    const vis = () => {
+      if (!document.hidden) return;
+      if (phaseRef.current === "running") setP("paused");
+      sound.current?.silence();
+      save();
+    };
+    const hide = () => { sound.current?.silence(); save(); };
     document.addEventListener("visibilitychange", vis);
-    return () => { cancelAnimationFrame(raf); document.removeEventListener("visibilitychange", vis); sound.current?.frightHum(false); };
-  }, []);
+    window.addEventListener("pagehide", hide);
+    return () => { cancelAnimationFrame(raf); document.removeEventListener("visibilitychange", vis); window.removeEventListener("pagehide", hide); hide(); };
+  }, [save]);
 
   // מקלדת
   useEffect(() => {
@@ -296,7 +328,16 @@ export function MazeMunch() {
           onClick={() => { if (phase === "intro" || phase === "over") start(); }}
           aria-label="מסך המשחק — החליקו או השתמשו בחיצים"
         />
-        {phase !== "running" && (
+        {phase !== "running" && (resumed ? (
+          <div className="absolute inset-0 grid place-items-center bg-[#0b1a3f]/75 text-center text-white backdrop-blur-[2px]">
+            <span>
+              <span className="block text-[30px] font-black text-gold">המשחק נשמר</span>
+              <span className="mt-1 block text-[15px] font-bold text-white/85">ניקוד {hud.score} · שלב {hud.level}</span>
+              <button type="button" onClick={togglePause} className="mx-auto mt-4 flex items-center gap-2 rounded-full bg-gold px-5 py-2.5 text-[17px] font-black text-navy shadow-[0_4px_0_#b98c00]">▶ המשך משחק</button>
+              <button type="button" onClick={newRound} className="mx-auto mt-3 block rounded-full px-4 py-1.5 text-[14px] font-bold text-white/85 underline underline-offset-4">משחק חדש</button>
+            </span>
+          </div>
+        ) : (
           <button type="button" onClick={phase === "paused" ? togglePause : start} className="absolute inset-0 grid place-items-center bg-[#0b1a3f]/70 text-center text-white backdrop-blur-[2px]">
             <span>
               <span className="block text-[30px] font-black text-gold">{phase === "over" ? "המשחק נגמר" : phase === "paused" ? "הפסקה" : "Paci"}</span>
@@ -307,7 +348,7 @@ export function MazeMunch() {
               {phase === "intro" && <span className="mt-4 block px-6 text-[13px] leading-relaxed text-white/80">אספו את כל הנקודות. אבן זהב הופכת את הכוכבים לפגיעים. גררו אצבע בתוך הקוביה שמתחת למבוך — לכל כיוון.</span>}
             </span>
           </button>
-        )}
+        ))}
       </div>
 
       {/* קוביית שליטה: אצבע אחת שנגררת בתוכה לכל כיוון — כמו משטח מגע במחשב נייד */}

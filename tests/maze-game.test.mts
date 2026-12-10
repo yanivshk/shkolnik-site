@@ -4,7 +4,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { COLS, MAZE, ROWS, isWall, newGame, setWant, step } from "../lib/maze-game.ts";
+import { COLS, MAZE, ROWS, isWall, deserializeGame, newGame, serializeGame, setWant, step } from "../lib/maze-game.ts";
 
 const seeded = (s = 1) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 const run = (g: ReturnType<typeof newGame>, sec: number, rnd = seeded()) => { const ev: string[] = []; for (let i = 0; i < sec * 60; i++) ev.push(...step(g, 1 / 60, rnd)); return ev; };
@@ -85,4 +85,21 @@ test("שלב: כשכל הנקודות נאכלות — שלב הבא עם מבו
   run(g, 2.2);
   assert.equal(g.level, 2);
   assert.equal(g.pellets.size, 193);
+});
+
+test("שמירה ושחזור משחק", () => {
+  const g = newGame();
+  for (let i = 0; i < 600; i++) step(g, 1 / 120, () => 0.5);
+  const r = deserializeGame(serializeGame(g))!;
+  assert.ok(r);
+  assert.equal(r.score, g.score);
+  assert.equal(r.pellets.size, g.pellets.size);
+  assert.ok(r.pellets instanceof Set);
+  assert.deepEqual(r.player, g.player);
+  for (let i = 0; i < 240; i++) { step(g, 1 / 120, () => 0.5); step(r, 1 / 120, () => 0.5); }
+  assert.equal(serializeGame(r), serializeGame(g));
+  assert.equal(deserializeGame("{bad"), null);
+  assert.equal(deserializeGame(JSON.stringify({ v: 1 })), null);
+  g.state = "over";
+  assert.equal(deserializeGame(serializeGame(g)), null);
 });
