@@ -15,7 +15,7 @@ const SAVE_KEY = "maze-munch-save";
 const TOTAL_DOTS = MAZE.join("").split("").filter((ch) => ch === "." || ch === "o").length;
 
 /* ---------------- צלילי ארקייד מקוריים (Web Audio) ----------------
- * כל הצלילים מסונתזים כאן — גלים מרובעים/משולשים, סוויפים וגלישות בסגנון צ'יפטיון של שנות ה-80.
+ * כל הצלילים מסונתזים כאן — גלי סינוס ומשולש רכים, מסנן חם והד עדין, בסגנון ארקייד של שנות ה-80.
  * הלחנים והצלילים מקוריים ואינם מועתקים ממשחק קיים.
  */
 type Loop = "none" | "siren" | "fright" | "eyes";
@@ -36,15 +36,21 @@ class Sound {
       if (C) {
         this.ctx = new C();
         // ערוץ ראשי: מסנן עדין + מדחס — צליל "קופסת ארקייד" אחיד ולא צורם
-        const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 5200;
-        const comp = this.ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
-        this.bus = this.ctx.createGain(); this.bus.gain.value = 2.2;
-        this.bus.connect(lp).connect(comp).connect(this.ctx.destination);
+        const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 2600; lp.Q.value = 0.4;
+        const comp = this.ctx.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.2;
+        this.bus = this.ctx.createGain(); this.bus.gain.value = 2.4;
+        // הד קצר ועדין — מוסיף חום ומרכך את הקצוות
+        const dl = this.ctx.createDelay(1); dl.delayTime.value = 0.11;
+        const fb = this.ctx.createGain(); fb.gain.value = 0.22;
+        const wet = this.ctx.createGain(); wet.gain.value = 0.16;
+        this.bus.connect(lp);
+        lp.connect(dl); dl.connect(fb).connect(dl); dl.connect(wet).connect(comp);
+        lp.connect(comp).connect(this.ctx.destination);
       }
     }
     if (this.ctx?.state === "suspended") void this.ctx.resume();
   }
-  private tone(freq: number, dur: number, type: OscillatorType = "square", vol = 0.06, slideTo?: number, delay = 0, attack = 0.004) {
+  private tone(freq: number, dur: number, type: OscillatorType = "triangle", vol = 0.06, slideTo?: number, delay = 0, attack = 0.012) {
     if (this.muted || !this.ctx || !this.bus) return;
     const t0 = this.ctx.currentTime + delay;
     const o = this.ctx.createOscillator(), g = this.ctx.createGain();
@@ -65,35 +71,35 @@ class Sound {
   /** "צ'ומפ" — שני סוויפים מתחלפים, פה נפתח ונסגר */
   pellet() {
     this.tick = 1 - this.tick;
-    if (this.tick) this.tone(520, 0.075, "square", 0.045, 230);
-    else this.tone(230, 0.075, "square", 0.045, 520);
+    if (this.tick) this.tone(420, 0.08, "sine", 0.06, 300);
+    else this.tone(300, 0.08, "sine", 0.06, 420);
   }
-  power() { this.tone(180, 0.18, "square", 0.05, 720); this.tone(360, 0.22, "triangle", 0.05, 1440, 0.06); }
+  power() { this.tone(260, 0.35, "sine", 0.06, 780, 0, 0.03); this.tone(390, 0.35, "triangle", 0.035, 1170, 0.05, 0.03); }
   /** אכילת כוכב: "זיפ" עולה ומהיר */
-  eatChaser() { this.tone(160, 0.32, "square", 0.05, 2200); this.tone(320, 0.32, "triangle", 0.04, 3000, 0.02); }
-  bonus() { this.tune([[84, 1], [88, 1], [91, 1], [96, 2]], 0.055, "square", 0.06); }
+  eatChaser() { this.tone(330, 0.3, "sine", 0.06, 1320, 0, 0.02); this.tone(495, 0.3, "triangle", 0.03, 1980, 0.03, 0.02); }
+  bonus() { this.tune([[79, 1], [83, 1], [86, 1], [91, 2]], 0.07, "sine", 0.06); }
   /** פסילה: גלישה מתנודדת למטה ואז שני "פופים" */
   death() {
     if (this.muted || !this.ctx || !this.bus) return;
     const t0 = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
     const lfo = this.ctx.createOscillator(), lg = this.ctx.createGain();
-    o.type = "square"; o.frequency.setValueAtTime(820, t0); o.frequency.exponentialRampToValueAtTime(110, t0 + 1.05);
-    lfo.frequency.value = 11; lg.gain.value = 60; lfo.connect(lg).connect(o.frequency);
-    g.gain.setValueAtTime(0.05, t0); g.gain.setValueAtTime(0.05, t0 + 0.9); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.1);
+    o.type = "triangle"; o.frequency.setValueAtTime(620, t0); o.frequency.exponentialRampToValueAtTime(130, t0 + 1.05);
+    lfo.frequency.value = 6; lg.gain.value = 22; lfo.connect(lg).connect(o.frequency);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.06, t0 + 0.04); g.gain.setValueAtTime(0.06, t0 + 0.8); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.1);
     o.connect(g).connect(this.bus); o.start(t0); lfo.start(t0); o.stop(t0 + 1.12); lfo.stop(t0 + 1.12);
-    this.tone(300, 0.09, "square", 0.05, 70, 1.2); this.tone(300, 0.09, "square", 0.05, 70, 1.38);
+    this.tone(220, 0.12, "sine", 0.06, 90, 1.2); this.tone(220, 0.12, "sine", 0.06, 90, 1.4);
   }
   /** סיום שלב: פנפרה קצרה */
   level() {
-    this.tune([[72, 1], [76, 1], [79, 1], [84, 2], [0, 1], [79, 1], [84, 3]], 0.1, "square", 0.045);
-    this.tune([[48, 3], [55, 3], [48, 4]], 0.1, "triangle", 0.07);
+    this.tune([[72, 1], [76, 1], [79, 1], [84, 2], [0, 1], [79, 1], [84, 3]], 0.11, "triangle", 0.06);
+    this.tune([[48, 3], [55, 3], [48, 4]], 0.11, "sine", 0.07);
   }
   /** מנגינת פתיחה מקורית — כשתי שניות, כמו זמן ה"היכונו" */
   start() {
-    this.tune([[76, 1], [79, 1], [84, 1], [79, 1], [76, 1], [79, 1], [83, 2], [81, 1], [84, 1], [88, 1], [84, 1], [81, 1], [83, 1], [84, 2]], 0.1, "square", 0.042);
-    this.tune([[48, 2], [55, 2], [52, 2], [55, 2], [53, 2], [57, 2], [55, 2], [48, 2]], 0.1, "triangle", 0.075);
+    this.tune([[76, 1], [79, 1], [84, 1], [79, 1], [76, 1], [79, 1], [83, 2], [81, 1], [84, 1], [88, 1], [84, 1], [81, 1], [83, 1], [84, 2]], 0.1, "triangle", 0.055);
+    this.tune([[48, 2], [55, 2], [52, 2], [55, 2], [53, 2], [57, 2], [55, 2], [48, 2]], 0.1, "sine", 0.07);
   }
-  extra() { this.tune([[96, 1], [0, 1], [96, 1], [0, 1], [96, 1], [100, 3]], 0.06, "square", 0.04); }
+  extra() { this.tune([[84, 1], [0, 1], [84, 1], [0, 1], [84, 1], [88, 3]], 0.07, "sine", 0.06); }
 
   /**
    * צליל רקע רציף:
@@ -107,17 +113,17 @@ class Sound {
     if (kind !== this.loopKind) {
       if (this.loopOsc) {
         const o = this.loopOsc, l = this.loopLfo;
-        this.loopGain?.gain.setTargetAtTime(0, now, 0.02);
-        o.stop(now + 0.1); l?.stop(now + 0.1);
+        this.loopGain?.gain.setTargetAtTime(0, now, 0.06);
+        o.stop(now + 0.35); l?.stop(now + 0.35);
         this.loopOsc = this.loopLfo = null; this.loopGain = this.loopLfoGain = null;
       }
       this.loopKind = kind; this.loopK = -1;
       if (kind === "none") return;
       const o = this.ctx.createOscillator(), g = this.ctx.createGain(), lfo = this.ctx.createOscillator(), lg = this.ctx.createGain();
-      o.type = kind === "siren" ? "triangle" : "square";
-      lfo.type = kind === "eyes" ? "sawtooth" : kind === "fright" ? "square" : "sine";
+      o.type = kind === "fright" ? "triangle" : "sine";
+      lfo.type = kind === "eyes" ? "triangle" : "sine";
       lfo.connect(lg).connect(o.frequency);
-      g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(kind === "siren" ? 0.026 : 0.024, now + 0.06);
+      g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(kind === "siren" ? 0.016 : 0.018, now + 0.25);
       o.connect(g).connect(this.bus); o.start(now); lfo.start(now);
       this.loopOsc = o; this.loopLfo = lfo; this.loopLfoGain = lg; this.loopGain = g;
     }
@@ -127,9 +133,9 @@ class Sound {
     // עדכון רק כשמשהו השתנה (הלולאה קוראת לזה בכל פריים)
     if (Math.abs(k - this.loopK) < 0.02 && this.loopK >= 0) return;
     this.loopK = k;
-    if (kind === "siren") { o.frequency.setTargetAtTime(360 + 220 * k, now, 0.3); lg.gain.setTargetAtTime(95 + 60 * k, now, 0.3); lfo.frequency.setTargetAtTime(2.6 + 2.6 * k, now, 0.3); }
-    else if (kind === "fright") { o.frequency.setTargetAtTime(240, now, 0.02); lg.gain.setTargetAtTime(70, now, 0.02); lfo.frequency.setTargetAtTime(14, now, 0.02); }
-    else { o.frequency.setTargetAtTime(1100, now, 0.02); lg.gain.setTargetAtTime(700, now, 0.02); lfo.frequency.setTargetAtTime(9, now, 0.02); }
+    if (kind === "siren") { o.frequency.setTargetAtTime(330 + 110 * k, now, 0.4); lg.gain.setTargetAtTime(40 + 25 * k, now, 0.4); lfo.frequency.setTargetAtTime(1.5 + 1.3 * k, now, 0.4); }
+    else if (kind === "fright") { o.frequency.setTargetAtTime(210, now, 0.05); lg.gain.setTargetAtTime(28, now, 0.05); lfo.frequency.setTargetAtTime(7, now, 0.05); }
+    else { o.frequency.setTargetAtTime(760, now, 0.05); lg.gain.setTargetAtTime(220, now, 0.05); lfo.frequency.setTargetAtTime(5, now, 0.05); }
   }
   /** יציאה מהמשחק: עוצרים מיד כל צליל ומשהים את מנוע השמע */
   silence() { this.setLoop("none"); if (this.ctx?.state === "running") void this.ctx.suspend(); }
