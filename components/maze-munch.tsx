@@ -325,37 +325,51 @@ export function MazeMunch() {
 function TouchPad({ onDir }: { onDir: (d: Dir) => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const anchor = useRef<{ id: number; x: number; y: number } | null>(null);
-  const [knob, setKnob] = useState<{ x: number; y: number } | null>(null);
   const [lit, setLit] = useState<Dir>("none");
   const litTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const place = (e: React.PointerEvent) => {
-    const r = ref.current!.getBoundingClientRect();
-    setKnob({ x: Math.min(r.width - 20, Math.max(20, e.clientX - r.left)), y: Math.min(r.height - 20, Math.max(20, e.clientY - r.top)) });
+  // העיגול שמתחת לאצבע זז ישירות ב-DOM (בלי רינדור של React) — תגובה מיידית
+  const knobEl = useRef<HTMLSpanElement>(null);
+  const last = useRef<Dir>("none");
+  const place = (x: number, y: number) => {
+    const r = ref.current!.getBoundingClientRect(), k = knobEl.current;
+    if (!k) return;
+    k.style.opacity = "1";
+    k.style.transform = `translate(${Math.min(r.width - 20, Math.max(20, x - r.left)) - 20}px, ${Math.min(r.height - 20, Math.max(20, y - r.top)) - 20}px)`;
   };
   const fire = (d: Dir) => {
-    onDir(d); setLit(d);
+    onDir(d);
+    if (d === last.current) return;
+    last.current = d; setLit(d);
     if (litTimer.current) clearTimeout(litTimer.current);
-    litTimer.current = setTimeout(() => setLit("none"), 350);
+    litTimer.current = setTimeout(() => { setLit("none"); }, 350);
   };
   const down = (e: React.PointerEvent) => {
     e.preventDefault();
     if (anchor.current) return; // אצבע אחת בלבד
     ref.current?.setPointerCapture(e.pointerId);
     anchor.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
-    place(e);
+    last.current = "none";
+    place(e.clientX, e.clientY);
   };
+  // רגישות מרבית: מספיקה תזוזה של 5 פיקסלים, ונבדקות גם נקודות הביניים שהדפדפן מאחד (coalesced) — כך הכיוון מזוהה כבר בתחילת התנועה
+  const SENS = 5;
   const move = (e: React.PointerEvent) => {
     const a = anchor.current;
     if (!a || a.id !== e.pointerId) return;
-    place(e);
-    const dx = e.clientX - a.x, dy = e.clientY - a.y;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) >= 14) {
-      fire(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up");
-      anchor.current = { id: a.id, x: e.clientX, y: e.clientY };
+    const native = e.nativeEvent as PointerEvent;
+    const pts = native.getCoalescedEvents?.().length ? native.getCoalescedEvents() : [native];
+    for (const pt of pts) {
+      const cur = anchor.current!;
+      const dx = pt.clientX - cur.x, dy = pt.clientY - cur.y;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) >= SENS) {
+        fire(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up");
+        anchor.current = { id: cur.id, x: pt.clientX, y: pt.clientY };
+      }
     }
+    place(e.clientX, e.clientY);
   };
-  const up = (e: React.PointerEvent) => { if (anchor.current?.id === e.pointerId) { anchor.current = null; setKnob(null); } };
+  const up = (e: React.PointerEvent) => { if (anchor.current?.id === e.pointerId) { anchor.current = null; last.current = "none"; if (knobEl.current) knobEl.current.style.opacity = "0"; } };
 
   const arrow = (d: Dir) => ({ left: "M15 6l-6 6 6 6", right: "M9 6l6 6-6 6", up: "M6 15l6-6 6 6", down: "M6 9l6 6 6-6", none: "" })[d];
   const pos: Record<string, string> = {
@@ -381,7 +395,7 @@ function TouchPad({ onDir }: { onDir: (d: Dir) => void }) {
           <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d={arrow(d)} /></svg>
         </span>
       ))}
-      {knob && <span aria-hidden className="pointer-events-none absolute h-10 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full bg-royal/25 ring-2 ring-royal/40" style={{ left: knob.x, top: knob.y }} />}
+      <span ref={knobEl} aria-hidden className="pointer-events-none absolute left-0 top-0 h-10 w-10 rounded-full bg-royal/25 opacity-0 ring-2 ring-royal/40 transition-opacity duration-100" />
     </div>
   );
 }
