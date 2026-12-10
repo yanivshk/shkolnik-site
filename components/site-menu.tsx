@@ -16,6 +16,7 @@ export const MENU = [
   { href: "/pension", label: "פנסיה - ביטוח מנהלים" },
   { href: "/shopping", label: "קניות" },
   { href: "/maze-munch", label: "Paci" },
+  { href: "/space-invasion", label: "פלישת חלל" },
   { href: "/ai-tools", label: "כלי AI" },
   { href: "/support-tools", label: "כלי תמיכה" },
   { href: "/articles", label: "מאמרים" },
@@ -40,6 +41,7 @@ const ICON: Record<string, string> = {
   "/support-tools": "M3 4h18v12H3zM8 20h8M12 16v4M9 9l2 2 4-4",
   "/articles": "M5 4h14v16H5zM8 8h8M8 12h8M8 16h5",
   "/maze-munch": "M6 11h4M8 9v4M15 12h.01M18 10h.01M17.3 5H6.7A4 4 0 0 0 2.8 8.5L2 15a3 3 0 0 0 5.4 2L9 15h6l1.6 2a3 3 0 0 0 5.4-2l-.8-6.5A4 4 0 0 0 17.3 5z",
+  "/space-invasion": "M12 3l2 4h-4l2-4zM9 7h6v4H9zM6 11h12l2 4H4l2-4zM8 15v3M16 15v3M12 15v5",
 };
 const PERSON = "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6";
 
@@ -59,7 +61,7 @@ const TINT: Record<string, Tint> = {
 const HINT: Record<string, string> = {
   "/rain": "מכ״ם ותחזית", "/sea": "גלים ורוח", "/hebrew-calendar": "חגים ופרשה", "/sports-tables": "ליגות ותוצאות",
   "/funds": "תשואות", "/kupot-gemel": "כל הסוגים", "/pension": "דירוג", "/shopping": "איפה הכי זול",
-  "/ai-tools": "כלים חינמיים", "/maze-munch": "משחק מבוך", "https://calendar.2net.co.il/": "באתר 2net", "/support-tools": "השתלטות מרחוק", "/articles": "פרופילים וכתבות",
+  "/ai-tools": "כלים חינמיים", "/maze-munch": "משחק מבוך", "/space-invasion": "משחק יריות", "https://calendar.2net.co.il/": "באתר 2net", "/support-tools": "השתלטות מרחוק", "/articles": "פרופילים וכתבות",
 };
 
 const label = (href: string) => MENU.find((m) => m.href === href)?.label ?? href;
@@ -69,7 +71,7 @@ const GROUPS: { title: string; tint: string; items: { href: string; tint?: strin
   { title: "ספורט", tint: "sport", items: [{ href: "/sports-tables" }] },
   { title: "כסף וחיסכון", tint: "money", items: [{ href: "/funds" }, { href: "/kupot-gemel" }, { href: "/pension" }, { href: "/shopping", tint: "shop" }] },
   { title: "כלים", tint: "tools", items: [{ href: "/ai-tools" }, { href: "/support-tools" }] },
-  { title: "משחקים", tint: "games", items: [{ href: "/maze-munch" }] },
+  { title: "משחקים", tint: "games", items: [{ href: "/maze-munch" }, { href: "/space-invasion" }] },
   { title: "משפחת שקולניק", tint: "family", items: [{ href: "/articles" }, { href: "/yaniv-shkolnik" }, { href: "/tomer-shkolnik" }, { href: "/guy-shkolnik" }, { href: "/noa-shkolnik" }] },
 ];
 
