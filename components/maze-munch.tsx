@@ -187,7 +187,6 @@ export function MazeMunch() {
   const phaseRef = useRef<Phase>("intro");
   const [hud, setHud] = useState({ score: 0, hi: 0, lives: 3, level: 1 });
   const [muted, setMuted] = useState(false);
-  const [held, setHeld] = useState<Dir>("none");
 
   const setP = (p: Phase) => { phaseRef.current = p; setPhase(p); };
   useEffect(() => { sound.current = new Sound(); try { setHud((h) => ({ ...h, hi: Number(localStorage.getItem(HI_KEY)) || 0 })); setMuted(localStorage.getItem("maze-munch-mute") === "1"); } catch { /* ignore */ } }, []);
@@ -270,19 +269,6 @@ export function MazeMunch() {
   };
   const onTouchEnd = () => { if (touch.current && (phaseRef.current === "intro" || phaseRef.current === "over")) start(); touch.current = null; };
 
-  const Pad = ({ d, label, path, className }: { d: Dir; label: string; path: string; className: string }) => (
-    <button
-      type="button"
-      aria-label={label}
-      onPointerDown={(e) => { e.preventDefault(); setHeld(d); turn(d); }}
-      onPointerUp={() => setHeld("none")}
-      onPointerLeave={() => setHeld("none")}
-      className={`grid h-14 min-w-0 flex-1 touch-none select-none place-items-center rounded-2xl text-navy shadow-[inset_0_1.5px_0_#fff,0_4px_0_#b8c6e6,0_10px_18px_-10px_rgba(19,48,110,.6)] transition-transform active:translate-y-[3px] active:shadow-[inset_0_1.5px_0_#fff,0_1px_0_#b8c6e6] ${held === d ? "bg-gold" : "bg-white"} ${className}`}
-    >
-      <svg viewBox="0 0 24 24" className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={path} /></svg>
-    </button>
-  );
-
   return (
     <div className="select-none">
       {/* לוח תוצאות — שורה אחת דקה */}
@@ -291,9 +277,13 @@ export function MazeMunch() {
           <span key={k as string} className="flex items-baseline gap-1"><span className="text-[11.5px] font-bold text-muted">{k}</span><span className="tabular text-[17px] font-black text-navy">{v}</span></span>
         ))}
         <span className="flex items-center gap-0.5" aria-label={`חיים: ${hud.lives}`}>{Array.from({ length: Math.max(0, Math.min(5, hud.lives)) }, (_, i) => <span key={i} className="h-3 w-3 rounded-[4px] bg-royal shadow-[inset_0_-2px_0_#ffd23f]" />)}</span>
+        <span className="flex items-center gap-1">
+          <button type="button" onClick={() => { sound.current?.unlock(); setMuted((m) => !m); }} aria-label={muted ? "הפעלת צליל" : "השתקה"} className="grid h-8 w-8 place-items-center rounded-xl bg-royal/[0.06] text-[15px]">{muted ? "🔇" : "🔊"}</button>
+          <button type="button" onClick={togglePause} disabled={phase === "intro" || phase === "over"} aria-label={phase === "paused" ? "המשך" : "הפסקה"} className="grid h-8 w-8 place-items-center rounded-xl bg-royal/[0.06] text-[12px] font-black text-royal disabled:opacity-40">{phase === "paused" ? "▶" : "❚❚"}</button>
+        </span>
       </div>
 
-      <div className="relative mx-auto overflow-hidden rounded-[22px] shadow-[0_20px_44px_-22px_rgba(11,26,63,.9)] ring-1 ring-royal/20" style={{ maxWidth: `min(460px, calc((100svh - 290px) * ${W / H}))` }}>
+      <div className="relative mx-auto overflow-hidden rounded-[22px] shadow-[0_20px_44px_-22px_rgba(11,26,63,.9)] ring-1 ring-royal/20" style={{ maxWidth: `min(460px, calc((100svh - 300px) * ${W / H}))` }}>
         <canvas
           ref={canvas}
           width={W * 2}
@@ -314,24 +304,84 @@ export function MazeMunch() {
               <span className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full bg-gold px-5 py-2.5 text-[17px] font-black text-navy shadow-[0_4px_0_#b98c00]">
                 ▶ {phase === "paused" ? "המשך" : phase === "over" ? "משחק חדש" : "התחלה"}
               </span>
-              {phase === "intro" && <span className="mt-4 block px-6 text-[13px] leading-relaxed text-white/80">אספו את כל הנקודות. אבן זהב הופכת את הכוכבים לפגיעים — אז אפשר לאכול אותם. החליקו על המסך, השתמשו בכפתורים או בחיצים.</span>}
+              {phase === "intro" && <span className="mt-4 block px-6 text-[13px] leading-relaxed text-white/80">אספו את כל הנקודות. אבן זהב הופכת את הכוכבים לפגיעים. גררו אצבע על המשטח השמאלי לימין ושמאל, ועל הימני למעלה ולמטה.</span>}
             </span>
           </button>
         )}
       </div>
 
-      {/* שליטה — שורה אחת: צליל, ארבעה חיצים, הפסקה */}
-      <div className="mx-auto mt-2.5 flex max-w-[460px] items-stretch gap-1.5" dir="ltr">
-        <button type="button" onClick={() => { sound.current?.unlock(); setMuted((m) => !m); }} aria-label={muted ? "הפעלת צליל" : "השתקה"} className="grid w-12 shrink-0 place-items-center rounded-2xl bg-white text-[18px] ring-1 ring-royal/15">{muted ? "🔇" : "🔊"}</button>
-        <Pad d="left" label="שמאלה" path="M15 6l-6 6 6 6" className="" />
-        <Pad d="up" label="למעלה" path="M6 15l6-6 6 6" className="" />
-        <Pad d="down" label="למטה" path="M6 9l6 6 6-6" className="" />
-        <Pad d="right" label="ימינה" path="M9 6l6 6-6 6" className="" />
-        <button type="button" onClick={togglePause} disabled={phase === "intro" || phase === "over"} aria-label={phase === "paused" ? "המשך" : "הפסקה"} className="grid w-12 shrink-0 place-items-center rounded-2xl bg-white text-[16px] font-black text-royal ring-1 ring-royal/15 disabled:opacity-40">{phase === "paused" ? "▶" : "❚❚"}</button>
+      {/* שליטה בשתי ידיים: משטח שמאלי — ימינה/שמאלה, משטח ימני — למעלה/למטה (גרירת אצבע, כמו משטח מגע במחשב נייד) */}
+      <div className="mx-auto mt-2.5 grid max-w-[460px] grid-cols-2 gap-2.5" dir="ltr">
+        <TouchPad axis="x" onDir={turn} />
+        <TouchPad axis="y" onDir={turn} />
       </div>
-      <p className="mt-3 rounded-xl bg-gold-soft/60 px-3 py-2 text-[12px] leading-relaxed text-ink/80">
-        משחק מקורי בסגנון משחקי המבוך הקלאסיים. מקלדת: חיצים או WASD, רווח — התחלה/הפסקה, M — צליל. הדמות זוכרת את הפנייה הבאה שביקשתם ומבצעת אותה בצומת הקרוב — אין צורך לדייק בזמן.
-      </p>
+    </div>
+  );
+}
+
+/**
+ * משטח מגע לציר אחד: גוררים אצבע — וכשהיא זזה כ-14 פיקסלים בכיוון, הדמות מקבלת את הכיוון.
+ * כל משטח עוקב אחרי האצבע שלו (pointerId), כך ששתי ידיים עובדות במקביל.
+ */
+function TouchPad({ axis, onDir }: { axis: "x" | "y"; onDir: (d: Dir) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const anchor = useRef<{ id: number; x: number; y: number } | null>(null);
+  const [knob, setKnob] = useState<{ x: number; y: number } | null>(null);
+  const [lit, setLit] = useState<Dir>("none");
+  const litTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const neg: Dir = axis === "x" ? "left" : "up", pos: Dir = axis === "x" ? "right" : "down";
+
+  const place = (e: React.PointerEvent) => {
+    const r = ref.current!.getBoundingClientRect();
+    setKnob({ x: Math.min(r.width - 18, Math.max(18, e.clientX - r.left)), y: Math.min(r.height - 18, Math.max(18, e.clientY - r.top)) });
+  };
+  const fire = (d: Dir) => {
+    onDir(d); setLit(d);
+    if (litTimer.current) clearTimeout(litTimer.current);
+    litTimer.current = setTimeout(() => setLit("none"), 350);
+  };
+  const down = (e: React.PointerEvent) => {
+    e.preventDefault();
+    ref.current?.setPointerCapture(e.pointerId);
+    anchor.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    place(e);
+  };
+  const move = (e: React.PointerEvent) => {
+    const a = anchor.current;
+    if (!a || a.id !== e.pointerId) return;
+    place(e);
+    const delta = axis === "x" ? e.clientX - a.x : e.clientY - a.y;
+    if (Math.abs(delta) >= 14) {
+      fire(delta > 0 ? pos : neg);
+      // נקודת עיגון חדשה — כך שגרירה חזרה מגיבה מיד
+      anchor.current = { id: a.id, x: e.clientX, y: e.clientY };
+    }
+  };
+  const up = (e: React.PointerEvent) => { if (anchor.current?.id === e.pointerId) { anchor.current = null; setKnob(null); } };
+
+  const arrow = (d: Dir) => ({ left: "M15 6l-6 6 6 6", right: "M9 6l6 6-6 6", up: "M6 15l6-6 6 6", down: "M6 9l6 6 6-6", none: "" })[d];
+  return (
+    <div
+      ref={ref}
+      role="group"
+      aria-label={axis === "x" ? "משטח ימינה ושמאלה — גררו אצבע לצדדים" : "משטח למעלה ולמטה — גררו אצבע למעלה או למטה"}
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={up}
+      onPointerCancel={up}
+      className="pad relative h-[76px] touch-none select-none overflow-hidden rounded-[20px]"
+    >
+      <span className={`absolute ${axis === "x" ? "inset-x-6 top-1/2 h-px" : "inset-y-3 left-1/2 w-px"} bg-royal/20`} aria-hidden />
+      {[neg, pos].map((d) => (
+        <span
+          key={d}
+          aria-hidden
+          className={`absolute grid h-9 w-9 place-items-center rounded-full transition-colors ${lit === d ? "bg-gold text-navy" : "text-royal/60"} ${axis === "x" ? `top-1/2 -translate-y-1/2 ${d === neg ? "left-2" : "right-2"}` : `left-1/2 -translate-x-1/2 ${d === neg ? "top-0.5" : "bottom-0.5"}`}`}
+        >
+          <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d={arrow(d)} /></svg>
+        </span>
+      ))}
+      {knob && <span aria-hidden className="pointer-events-none absolute h-9 w-9 -translate-x-1/2 -translate-y-1/2 rounded-full bg-royal/25 ring-2 ring-royal/40" style={{ left: knob.x, top: knob.y }} />}
     </div>
   );
 }
