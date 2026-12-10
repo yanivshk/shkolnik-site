@@ -320,3 +320,22 @@ export function step(g: Game, dt: number, rnd: () => number = Math.random): Even
 }
 
 export const setWant = (g: Game, d: Dir) => { g.player.want = d; };
+
+/** שמירת משחק (למשל כשיוצאים מהדף) — Set-ים הופכים למערכים */
+export function serializeGame(g: Game): string {
+  return JSON.stringify({ v: 1, ...g, pellets: [...g.pellets], powers: [...g.powers] });
+}
+
+/** שחזור משחק שמור; מחזיר null אם המידע פגום, ישן או שהמשחק כבר נגמר */
+export function deserializeGame(s: string | null): Game | null {
+  if (!s) return null;
+  try {
+    const o = JSON.parse(s);
+    if (o?.v !== 1 || !Array.isArray(o.pellets) || !Array.isArray(o.powers) || !Array.isArray(o.chasers) || o.chasers.length !== 4 || !o.player) return null;
+    if (!Number.isFinite(o.score) || !Number.isFinite(o.level) || !(o.lives > 0) || o.state === "over") return null;
+    delete o.v;
+    return { ...o, pellets: new Set(o.pellets), powers: new Set(o.powers) } as Game;
+  } catch {
+    return null;
+  }
+}
