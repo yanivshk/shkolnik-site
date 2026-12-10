@@ -4,15 +4,15 @@ import { SubPage } from "@/components/subpage";
 import { MazeMunch } from "@/components/maze-munch";
 
 export const metadata: Metadata = {
-  title: "מבוך הזלילה",
+  title: "Paci",
   description: "משחק מבוך מקורי: אוספים נקודות, בורחים מהכוכבים, ואבן זהב הופכת אותם לפגיעים. שליטה בהחלקה, בכפתורים או בחיצים.",
   alternates: { canonical: "/maze-munch" },
-  openGraph: pageOpenGraph("מבוך הזלילה", "/maze-munch"),
+  openGraph: pageOpenGraph("Paci", "/maze-munch"),
 };
 
 export default function Page() {
   return (
-    <SubPage title="מבוך הזלילה" subtitle="משחק מבוך מקורי · אספו נקודות, ברחו מהכוכבים" compact>
+    <SubPage title="Paci" subtitle="משחק מבוך מקורי · אספו נקודות, ברחו מהכוכבים" compact>
       <MazeMunch />
     </SubPage>
   );
