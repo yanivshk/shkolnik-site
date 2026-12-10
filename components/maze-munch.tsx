@@ -1,0 +1,337 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { COLS, MAZE, ROWS, newGame, setWant, step, type Dir, type Event, type Game } from "@/lib/maze-game";
+
+/**
+ * "מבוך הזלילה" — מסך המשחק: ציור ב-canvas, דמויות מקוריות (רובוט "זוללון" ורודפים-כוכבים),
+ * צלילים מקוריים מסונתזים (Web Audio), ושליטה: חיצים/WASD, החלקה על המסך וכפתורי כיוון גדולים.
+ */
+
+const T = 20; // גודל משבצת בפיקסלים לוגיים
+const W = COLS * T, H = ROWS * T;
+const HI_KEY = "maze-munch-hi";
+
+/* ---------------- צלילים מקוריים (Web Audio) ---------------- */
+class Sound {
+  ctx: AudioContext | null = null;
+  muted = false;
+  private tick = 0;
+  private hum: OscillatorNode | null = null;
+  private humGain: GainNode | null = null;
+  unlock() {
+    if (!this.ctx) { const C = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext; if (C) this.ctx = new C(); }
+    if (this.ctx?.state === "suspended") void this.ctx.resume();
+  }
+  private tone(freq: number, dur: number, type: OscillatorType = "square", vol = 0.06, slideTo?: number, delay = 0) {
+    if (this.muted || !this.ctx) return;
+    const t0 = this.ctx.currentTime + delay;
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t0);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+    g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g).connect(this.ctx.destination); o.start(t0); o.stop(t0 + dur + 0.02);
+  }
+  pellet() { this.tick = 1 - this.tick; this.tone(this.tick ? 880 : 740, 0.05, "triangle", 0.05); }
+  power() { this.tone(220, 0.25, "sawtooth", 0.05, 660); }
+  eatChaser() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.08, "square", 0.05, undefined, i * 0.05)); }
+  bonus() { [784, 988, 1318].forEach((f, i) => this.tone(f, 0.1, "triangle", 0.07, undefined, i * 0.07)); }
+  death() { this.tone(660, 1.1, "sawtooth", 0.06, 70); }
+  level() { [392, 523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.14, "square", 0.05, undefined, i * 0.11)); }
+  start() { [330, 392, 494, 659, 587, 659].forEach((f, i) => this.tone(f, 0.16, "triangle", 0.07, undefined, i * 0.15)); }
+  extra() { [1046, 1318, 1568].forEach((f, i) => this.tone(f, 0.09, "triangle", 0.06, undefined, i * 0.06)); }
+  /** זמזום נמוך בזמן שהרודפים פגיעים */
+  frightHum(on: boolean) {
+    if (!this.ctx) return;
+    if (on && !this.hum && !this.muted) {
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain(), lfo = this.ctx.createOscillator(), lg = this.ctx.createGain();
+      o.type = "triangle"; o.frequency.value = 140; lfo.frequency.value = 7; lg.gain.value = 30;
+      lfo.connect(lg).connect(o.frequency); g.gain.value = 0.035;
+      o.connect(g).connect(this.ctx.destination); o.start(); lfo.start();
+      this.hum = o; this.humGain = g;
+      o.onended = () => lfo.stop();
+    } else if ((!on || this.muted) && this.hum) {
+      this.humGain?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+      this.hum.stop(this.ctx.currentTime + 0.2); this.hum = null; this.humGain = null;
+    }
+  }
+}
+
+/* ---------------- ציור ---------------- */
+
+const isWallAt = (r: number, c: number) => r >= 0 && r < ROWS && c >= 0 && c < COLS && MAZE[r][c] === "#";
+
+/** קירות: קו מעוגל כפול (זוהר) לאורך גבולות הקירות */
+function drawMaze(ctx: CanvasRenderingContext2D) {
+  ctx.save();
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  const pass = (w: number, color: string, blur: number) => {
+    ctx.strokeStyle = color; ctx.lineWidth = w; ctx.shadowColor = "#4f7fd6"; ctx.shadowBlur = blur;
+    ctx.beginPath();
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      if (!isWallAt(r, c)) continue;
+      const x = c * T + T / 2, y = r * T + T / 2;
+      ctx.moveTo(x, y); ctx.lineTo(x + 0.01, y);
+      if (isWallAt(r, c + 1)) { ctx.moveTo(x, y); ctx.lineTo(x + T, y); }
+      if (isWallAt(r + 1, c)) { ctx.moveTo(x, y); ctx.lineTo(x, y + T); }
+    }
+    ctx.stroke();
+  };
+  pass(9, "#1d4aa8", 10);
+  pass(3, "#9fc0ff", 0);
+  // שער הבית
+  ctx.shadowBlur = 0; ctx.strokeStyle = "#ffd23f"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(9 * T + 2, 8 * T + T / 2); ctx.lineTo(10 * T - 2, 8 * T + T / 2); ctx.stroke();
+  ctx.restore();
+}
+
+/** "זוללון": רובוט עגלגל בכחול-מלכותי עם מגן זהב לכיוון התנועה ו"פה" שנפתח ונסגר */
+function drawPlayer(ctx: CanvasRenderingContext2D, g: Game, dying: number) {
+  const p = g.player, x = p.x * T, y = p.y * T;
+  const d: Dir = p.dir === "none" ? p.want : p.dir;
+  const ang = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2, none: 0 }[d];
+  const s = T * 0.46 * (1 - dying);
+  if (s <= 0.5) return;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(dying * Math.PI * 3);
+  // גוף
+  const grd = ctx.createRadialGradient(-s * 0.3, -s * 0.4, 1, 0, 0, s * 1.2);
+  grd.addColorStop(0, "#7aa6ff"); grd.addColorStop(1, "#1d4aa8");
+  ctx.fillStyle = grd; ctx.shadowColor = "#4f7fd6"; ctx.shadowBlur = 8;
+  ctx.beginPath(); ctx.roundRect(-s, -s, s * 2, s * 2, s * 0.55); ctx.fill();
+  ctx.shadowBlur = 0;
+  // מגן זהב לכיוון התנועה
+  ctx.rotate(ang);
+  const chomp = Math.abs(Math.sin(p.mouth)) * s * 0.55;
+  ctx.fillStyle = "#ffd23f";
+  ctx.beginPath(); ctx.roundRect(s * 0.15, -s * 0.62 - chomp * 0.2, s * 0.75, s * 1.24 + chomp * 0.4, s * 0.3); ctx.fill();
+  ctx.fillStyle = "#13306e"; // "פה" — פס כהה שנפתח
+  ctx.fillRect(s * 0.15, -chomp / 2, s * 0.85, chomp);
+  // עיניים (אנטנה קטנה)
+  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(s * 0.45, -s * 0.28, s * 0.13, 0, Math.PI * 2); ctx.arc(s * 0.45, s * 0.28, s * 0.13, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = "#ffd23f"; ctx.beginPath(); ctx.arc(x, y - s - 3, 2, 0, Math.PI * 2); ctx.fill();
+}
+
+/** רודף: כוכב מסתובב עם עיניים; פגיע — כחול-חיוור ומהבהב; "eyes" — רק עיניים שחוזרות הביתה */
+function drawChaser(ctx: CanvasRenderingContext2D, g: Game, i: number, now: number) {
+  const ch = g.chasers[i], x = ch.x * T, y = ch.y * T, s = T * 0.48;
+  ctx.save(); ctx.translate(x, y);
+  const eyesOnly = ch.mode === "eyes";
+  if (!eyesOnly) {
+    const fright = ch.mode === "fright";
+    const flash = fright && g.fright < 2 && Math.floor(now * 6) % 2 === 0;
+    const color = fright ? (flash ? "#f5f7ff" : "#7d8fd6") : ch.color;
+    ctx.save(); ctx.rotate(now * (fright ? 1 : 2.4) + i);
+    ctx.fillStyle = color; ctx.shadowColor = color; ctx.shadowBlur = 10;
+    ctx.beginPath();
+    for (let k = 0; k < 16; k++) { const rr = k % 2 ? s * 0.62 : s; const a = (k / 16) * Math.PI * 2; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+    ctx.closePath(); ctx.fill(); ctx.restore();
+    if (fright) { ctx.strokeStyle = flash ? "#d6182a" : "#fff"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-s * 0.4, s * 0.3); for (let k = 0; k < 4; k++) ctx.lineTo(-s * 0.4 + (k + 1) * s * 0.2, s * (k % 2 ? 0.3 : 0.15)); ctx.stroke(); }
+  }
+  // עיניים מסתכלות לכיוון התנועה
+  const [dx, dy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0], none: [0, 0] }[ch.dir];
+  if (ch.mode !== "fright") {
+    for (const ex of [-s * 0.3, s * 0.3]) {
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(ex, -s * 0.12, s * 0.24, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#13306e"; ctx.beginPath(); ctx.arc(ex + dx * s * 0.1, -s * 0.12 + dy * s * 0.1, s * 0.12, 0, Math.PI * 2); ctx.fill();
+    }
+  } else {
+    ctx.fillStyle = "#fff"; for (const ex of [-s * 0.25, s * 0.25]) { ctx.beginPath(); ctx.arc(ex, -s * 0.15, s * 0.09, 0, Math.PI * 2); ctx.fill(); }
+  }
+  ctx.restore();
+}
+
+function render(ctx: CanvasRenderingContext2D, g: Game, now: number) {
+  ctx.setTransform(2, 0, 0, 2, 0, 0); // הקנבס ברזולוציה כפולה — חד במסכי רטינה
+  ctx.fillStyle = "#0b1a3f"; ctx.fillRect(0, 0, W, H);
+  drawMaze(ctx);
+  // נקודות ואבני כוח
+  ctx.fillStyle = "#ffe9a3";
+  for (const k of g.pellets) { const [r, c] = k.split(",").map(Number); ctx.fillRect(c * T + T / 2 - 1.6, r * T + T / 2 - 1.6, 3.2, 3.2); }
+  const pulse = 0.75 + Math.sin(now * 6) * 0.25;
+  for (const k of g.powers) {
+    const [r, c] = k.split(",").map(Number);
+    ctx.save(); ctx.fillStyle = "#ffd23f"; ctx.shadowColor = "#ffd23f"; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.arc(c * T + T / 2, r * T + T / 2, 5.5 * pulse, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  }
+  // בונוס: יהלום מסתובב
+  if (g.bonus) {
+    const bx = g.bonus.x * T, by = g.bonus.y * T;
+    ctx.save(); ctx.translate(bx, by); ctx.rotate(Math.sin(now * 3) * 0.3);
+    ctx.fillStyle = "#2c8f66"; ctx.shadowColor = "#6ee7b7"; ctx.shadowBlur = 12;
+    ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(7, -1); ctx.lineTo(0, 8); ctx.lineTo(-7, -1); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#b7f5d8"; ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(3, -1); ctx.lineTo(-3, -1); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  const dying = g.state === "dying" ? Math.min(1, g.stateT / 1.3) : 0;
+  if (g.state !== "dying" || g.stateT < 0.3) g.chasers.forEach((_, i) => drawChaser(ctx, g, i, now));
+  drawPlayer(ctx, g, dying);
+  // ניקוד קופץ
+  ctx.font = "bold 11px Heebo, sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#7ee0ff";
+  for (const p of g.popups) ctx.fillText(p.text, p.x * T, p.y * T - 4);
+  // הודעות
+  ctx.textAlign = "center";
+  if (g.state === "ready") { ctx.fillStyle = "#ffd23f"; ctx.font = "900 20px Heebo, sans-serif"; ctx.fillText(g.level > 1 ? `שלב ${g.level}` : "מוכנים!", W / 2, 11 * T + 15); }
+  if (g.state === "cleared" && Math.floor(now * 4) % 2 === 0) { ctx.fillStyle = "#ffd23f"; ctx.font = "900 20px Heebo, sans-serif"; ctx.fillText("כל הכבוד!", W / 2, 11 * T + 15); }
+}
+
+/* ---------------- הרכיב ---------------- */
+
+type Phase = "intro" | "running" | "paused" | "over";
+
+export function MazeMunch() {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const game = useRef<Game>(newGame());
+  const sound = useRef<Sound | null>(null);
+  const [phase, setPhase] = useState<Phase>("intro");
+  const phaseRef = useRef<Phase>("intro");
+  const [hud, setHud] = useState({ score: 0, hi: 0, lives: 3, level: 1 });
+  const [muted, setMuted] = useState(false);
+  const [held, setHeld] = useState<Dir>("none");
+
+  const setP = (p: Phase) => { phaseRef.current = p; setPhase(p); };
+  useEffect(() => { sound.current = new Sound(); try { setHud((h) => ({ ...h, hi: Number(localStorage.getItem(HI_KEY)) || 0 })); setMuted(localStorage.getItem("maze-munch-mute") === "1"); } catch { /* ignore */ } }, []);
+  useEffect(() => { if (sound.current) { sound.current.muted = muted; if (muted) sound.current.frightHum(false); } try { localStorage.setItem("maze-munch-mute", muted ? "1" : "0"); } catch { /* ignore */ } }, [muted]);
+
+  const start = useCallback(() => {
+    sound.current?.unlock();
+    if (phaseRef.current === "over" || phaseRef.current === "intro") { game.current = newGame(); sound.current?.start(); }
+    setP("running");
+  }, []);
+  const turn = useCallback((d: Dir) => {
+    if (phaseRef.current === "intro" || phaseRef.current === "over") start();
+    else if (phaseRef.current === "paused") setP("running");
+    setWant(game.current, d);
+  }, [start]);
+  const togglePause = useCallback(() => { if (phaseRef.current === "running") setP("paused"); else if (phaseRef.current === "paused") { sound.current?.unlock(); setP("running"); } }, []);
+
+  // לולאת המשחק: צעד קבוע של 1/120 שנייה
+  useEffect(() => {
+    const ctx = canvas.current?.getContext("2d");
+    if (!ctx) return;
+    let raf = 0, last = performance.now(), acc = 0, lastHud = "";
+    const loop = (now: number) => {
+      const dt = Math.min(0.1, (now - last) / 1000); last = now;
+      const g = game.current;
+      if (phaseRef.current === "running") {
+        acc += dt;
+        while (acc >= 1 / 120) {
+          acc -= 1 / 120;
+          const ev = step(g, 1 / 120);
+          for (const e of ev) play(e);
+          if (g.state === "over") { setP("over"); break; }
+        }
+        sound.current?.frightHum(g.fright > 0 && g.state === "play");
+      } else sound.current?.frightHum(false);
+      render(ctx, g, now / 1000);
+      const h = `${g.score}|${g.lives}|${g.level}`;
+      if (h !== lastHud) {
+        lastHud = h;
+        setHud((o) => {
+          const hi = Math.max(o.hi, g.score);
+          if (hi > o.hi) try { localStorage.setItem(HI_KEY, String(hi)); } catch { /* ignore */ }
+          return { score: g.score, hi, lives: g.lives, level: g.level };
+        });
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    const play = (e: Event) => {
+      const s = sound.current; if (!s) return;
+      ({ pellet: () => s.pellet(), power: () => s.power(), "eat-chaser": () => s.eatChaser(), death: () => { s.frightHum(false); s.death(); }, level: () => s.level(), bonus: () => s.bonus(), "extra-life": () => s.extra() })[e]();
+    };
+    raf = requestAnimationFrame(loop);
+    const vis = () => { if (document.hidden && phaseRef.current === "running") setP("paused"); };
+    document.addEventListener("visibilitychange", vis);
+    return () => { cancelAnimationFrame(raf); document.removeEventListener("visibilitychange", vis); sound.current?.frightHum(false); };
+  }, []);
+
+  // מקלדת
+  useEffect(() => {
+    const map: Record<string, Dir> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right", W: "up", S: "down", A: "left", D: "right" };
+    const onKey = (e: KeyboardEvent) => {
+      if (map[e.key]) { e.preventDefault(); turn(map[e.key]); }
+      else if (e.key === " " || e.key === "Enter") { e.preventDefault(); if (phaseRef.current === "intro" || phaseRef.current === "over") start(); else togglePause(); }
+      else if (e.key === "p" || e.key === "P" || e.key === "Escape") togglePause();
+      else if (e.key === "m" || e.key === "M") setMuted((m) => !m);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [turn, start, togglePause]);
+
+  // החלקה על המסך
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const onTouchStart = (e: React.TouchEvent) => { const t = e.touches[0]; touch.current = { x: t.clientX, y: t.clientY }; sound.current?.unlock(); };
+  const onTouchMove = (e: React.TouchEvent) => {
+    if (!touch.current) return;
+    const t = e.touches[0], dx = t.clientX - touch.current.x, dy = t.clientY - touch.current.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) return;
+    turn(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"));
+    touch.current = { x: t.clientX, y: t.clientY };
+  };
+  const onTouchEnd = () => { if (touch.current && (phaseRef.current === "intro" || phaseRef.current === "over")) start(); touch.current = null; };
+
+  const Pad = ({ d, label, path, className }: { d: Dir; label: string; path: string; className: string }) => (
+    <button
+      type="button"
+      aria-label={label}
+      onPointerDown={(e) => { e.preventDefault(); setHeld(d); turn(d); }}
+      onPointerUp={() => setHeld("none")}
+      onPointerLeave={() => setHeld("none")}
+      className={`grid h-14 min-w-0 flex-1 touch-none select-none place-items-center rounded-2xl text-navy shadow-[inset_0_1.5px_0_#fff,0_4px_0_#b8c6e6,0_10px_18px_-10px_rgba(19,48,110,.6)] transition-transform active:translate-y-[3px] active:shadow-[inset_0_1.5px_0_#fff,0_1px_0_#b8c6e6] ${held === d ? "bg-gold" : "bg-white"} ${className}`}
+    >
+      <svg viewBox="0 0 24 24" className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={path} /></svg>
+    </button>
+  );
+
+  return (
+    <div className="select-none">
+      {/* לוח תוצאות — שורה אחת דקה */}
+      <div className="mb-2 flex items-center justify-between gap-1.5 rounded-2xl border border-royal/10 bg-white px-3 py-1.5" dir="rtl">
+        {[["ניקוד", hud.score], ["שיא", hud.hi], ["שלב", hud.level]].map(([k, v]) => (
+          <span key={k as string} className="flex items-baseline gap-1"><span className="text-[11.5px] font-bold text-muted">{k}</span><span className="tabular text-[17px] font-black text-navy">{v}</span></span>
+        ))}
+        <span className="flex items-center gap-0.5" aria-label={`חיים: ${hud.lives}`}>{Array.from({ length: Math.max(0, Math.min(5, hud.lives)) }, (_, i) => <span key={i} className="h-3 w-3 rounded-[4px] bg-royal shadow-[inset_0_-2px_0_#ffd23f]" />)}</span>
+      </div>
+
+      <div className="relative mx-auto overflow-hidden rounded-[22px] shadow-[0_20px_44px_-22px_rgba(11,26,63,.9)] ring-1 ring-royal/20" style={{ maxWidth: `min(460px, calc((100svh - 290px) * ${W / H}))` }}>
+        <canvas
+          ref={canvas}
+          width={W * 2}
+          height={H * 2}
+          className="block w-full touch-none bg-[#0b1a3f]"
+          style={{ aspectRatio: `${W} / ${H}` }}
+          onTouchStart={onTouchStart}
+          onTouchMove={onTouchMove}
+          onTouchEnd={onTouchEnd}
+          onClick={() => { if (phase === "intro" || phase === "over") start(); }}
+          aria-label="מסך המשחק — החליקו או השתמשו בחיצים"
+        />
+        {phase !== "running" && (
+          <button type="button" onClick={phase === "paused" ? togglePause : start} className="absolute inset-0 grid place-items-center bg-[#0b1a3f]/70 text-center text-white backdrop-blur-[2px]">
+            <span>
+              <span className="block text-[30px] font-black text-gold">{phase === "over" ? "המשחק נגמר" : phase === "paused" ? "הפסקה" : "מבוך הזלילה"}</span>
+              {phase === "over" && <span className="mt-1 block text-[16px] font-bold">ניקוד: {hud.score}</span>}
+              <span className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full bg-gold px-5 py-2.5 text-[17px] font-black text-navy shadow-[0_4px_0_#b98c00]">
+                ▶ {phase === "paused" ? "המשך" : phase === "over" ? "משחק חדש" : "התחלה"}
+              </span>
+              {phase === "intro" && <span className="mt-4 block px-6 text-[13px] leading-relaxed text-white/80">אספו את כל הנקודות. אבן זהב הופכת את הכוכבים לפגיעים — אז אפשר לאכול אותם. החליקו על המסך, השתמשו בכפתורים או בחיצים.</span>}
+            </span>
+          </button>
+        )}
+      </div>
+
+      {/* שליטה — שורה אחת: צליל, ארבעה חיצים, הפסקה */}
+      <div className="mx-auto mt-2.5 flex max-w-[460px] items-stretch gap-1.5" dir="ltr">
+        <button type="button" onClick={() => { sound.current?.unlock(); setMuted((m) => !m); }} aria-label={muted ? "הפעלת צליל" : "השתקה"} className="grid w-12 shrink-0 place-items-center rounded-2xl bg-white text-[18px] ring-1 ring-royal/15">{muted ? "🔇" : "🔊"}</button>
+        <Pad d="left" label="שמאלה" path="M15 6l-6 6 6 6" className="" />
+        <Pad d="up" label="למעלה" path="M6 15l6-6 6 6" className="" />
+        <Pad d="down" label="למטה" path="M6 9l6 6 6-6" className="" />
+        <Pad d="right" label="ימינה" path="M9 6l6 6-6 6" className="" />
+        <button type="button" onClick={togglePause} disabled={phase === "intro" || phase === "over"} aria-label={phase === "paused" ? "המשך" : "הפסקה"} className="grid w-12 shrink-0 place-items-center rounded-2xl bg-white text-[16px] font-black text-royal ring-1 ring-royal/15 disabled:opacity-40">{phase === "paused" ? "▶" : "❚❚"}</button>
+      </div>
+      <p className="mt-3 rounded-xl bg-gold-soft/60 px-3 py-2 text-[12px] leading-relaxed text-ink/80">
+        משחק מקורי בסגנון משחקי המבוך הקלאסיים. מקלדת: חיצים או WASD, רווח — התחלה/הפסקה, M — צליל. הדמות זוכרת את הפנייה הבאה שביקשתם ומבצעת אותה בצומת הקרוב — אין צורך לדייק בזמן.
+      </p>
+    </div>
+  );
+}

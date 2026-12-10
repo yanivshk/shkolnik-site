@@ -15,6 +15,7 @@ export const MENU = [
   { href: "/kupot-gemel", label: "קופות גמל" },
   { href: "/pension", label: "פנסיה - ביטוח מנהלים" },
   { href: "/shopping", label: "קניות" },
+  { href: "/maze-munch", label: "מבוך הזלילה" },
   { href: "/ai-tools", label: "כלי AI" },
   { href: "/support-tools", label: "כלי תמיכה" },
   { href: "/articles", label: "מאמרים" },
@@ -38,6 +39,7 @@ const ICON: Record<string, string> = {
   "/ai-tools": "M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6",
   "/support-tools": "M3 4h18v12H3zM8 20h8M12 16v4M9 9l2 2 4-4",
   "/articles": "M5 4h14v16H5zM8 8h8M8 12h8M8 16h5",
+  "/maze-munch": "M6 11h4M8 9v4M15 12h.01M18 10h.01M17.3 5H6.7A4 4 0 0 0 2.8 8.5L2 15a3 3 0 0 0 5.4 2L9 15h6l1.6 2a3 3 0 0 0 5.4-2l-.8-6.5A4 4 0 0 0 17.3 5z",
 };
 const PERSON = "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6";
 
@@ -51,12 +53,13 @@ const TINT: Record<string, Tint> = {
   shop: { bg: "#fbf2d9", ink: "#a8800a", glow: "rgba(185,140,0,.32)" },
   tools: { bg: "#ebebfb", ink: "#5656c8", glow: "rgba(86,86,200,.30)" },
   family: { bg: "#f6e9ef", ink: "#a2466c", glow: "rgba(162,70,108,.28)" },
+  games: { bg: "#fdeee0", ink: "#c2620c", glow: "rgba(194,98,12,.30)" },
 };
 
 const HINT: Record<string, string> = {
   "/rain": "מכ״ם ותחזית", "/sea": "גלים ורוח", "/hebrew-calendar": "חגים ופרשה", "/sports-tables": "ליגות ותוצאות",
   "/funds": "תשואות", "/kupot-gemel": "כל הסוגים", "/pension": "דירוג", "/shopping": "איפה הכי זול",
-  "/ai-tools": "כלים חינמיים", "https://calendar.2net.co.il/": "באתר 2net", "/support-tools": "השתלטות מרחוק", "/articles": "פרופילים וכתבות",
+  "/ai-tools": "כלים חינמיים", "/maze-munch": "משחק מבוך", "https://calendar.2net.co.il/": "באתר 2net", "/support-tools": "השתלטות מרחוק", "/articles": "פרופילים וכתבות",
 };
 
 const label = (href: string) => MENU.find((m) => m.href === href)?.label ?? href;
@@ -66,6 +69,7 @@ const GROUPS: { title: string; tint: string; items: { href: string; tint?: strin
   { title: "ספורט", tint: "sport", items: [{ href: "/sports-tables" }] },
   { title: "כסף וחיסכון", tint: "money", items: [{ href: "/funds" }, { href: "/kupot-gemel" }, { href: "/pension" }, { href: "/shopping", tint: "shop" }] },
   { title: "כלים", tint: "tools", items: [{ href: "/ai-tools" }, { href: "/support-tools" }] },
+  { title: "משחקים", tint: "games", items: [{ href: "/maze-munch" }] },
   { title: "משפחת שקולניק", tint: "family", items: [{ href: "/articles" }, { href: "/yaniv-shkolnik" }, { href: "/tomer-shkolnik" }, { href: "/guy-shkolnik" }, { href: "/noa-shkolnik" }] },
 ];
 
