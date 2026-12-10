@@ -352,8 +352,8 @@ function TouchPad({ onDir }: { onDir: (d: Dir) => void }) {
     last.current = "none";
     place(e.clientX, e.clientY);
   };
-  // רגישות מרבית: מספיקה תזוזה של 5 פיקסלים, ונבדקות גם נקודות הביניים שהדפדפן מאחד (coalesced) — כך הכיוון מזוהה כבר בתחילת התנועה
-  const SENS = 5;
+  // רגישות מרבית: מספיקה תזוזה של 4.5 פיקסלים, ונבדקות גם נקודות הביניים שהדפדפן מאחד (coalesced) — כך הכיוון מזוהה כבר בתחילת התנועה
+  const SENS = 4.5;
   const move = (e: React.PointerEvent) => {
     const a = anchor.current;
     if (!a || a.id !== e.pointerId) return;
