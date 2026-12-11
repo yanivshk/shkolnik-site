@@ -1,12 +1,17 @@
 /** בדיקות לשיאי משחקים: ניקוי שם, ניקוד סביר, ושיא רק כשהוא גבוה מהקודם */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkRecord, cleanName, isGame } from "../lib/game-records-core.ts";
+import { checkRecord, cleanName, hebrewOnly, isGame } from "../lib/game-records-core.ts";
 
-test("שם פרטי: עברית/אנגלית, 2–14 תווים, בלי קישורים ומילים פוגעניות", () => {
+test("שם פרטי: עברית בלבד, 2–10 תווים, בלי מילים פוגעניות", () => {
   assert.equal(cleanName("  נועה  "), "נועה");
-  assert.equal(cleanName("Guy"), "Guy");
-  assert.equal(cleanName("תומר ש."), "תומר ש.");
+  assert.equal(cleanName("Guy"), null);
+  assert.equal(cleanName("תומר ש'"), "תומר ש'");
+  assert.equal(cleanName("אבגדהוזחטי"), "אבגדהוזחטי");
+  assert.equal(cleanName("אבגדהוזחטיכ"), null);
+  assert.equal(cleanName("נועה1"), null);
+  assert.equal(hebrewOnly("Noa נועה 12!"), "נועה ");
+  assert.equal(hebrewOnly("אבגדהוזחטיכלמ").length, 10);
   assert.equal(cleanName("א"), null);
   assert.equal(cleanName("שם ארוך מדי מאוד מאוד"), null);
   assert.equal(cleanName("<script>"), null);

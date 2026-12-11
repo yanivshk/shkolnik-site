@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { GameId, GameRecord } from "@/lib/game-records-core";
+import { NAME_MAX, hebrewOnly, type GameId, type GameRecord } from "@/lib/game-records-core";
 
 /** שיא האתר במשחק: נטען מהשרת; enabled=false כשהמאגר לא מחובר */
 export function useSiteRecord(game: GameId) {
@@ -36,7 +36,7 @@ export function NewRecordForm({ game, score, seconds, previous, onDone }: { game
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => { try { setName(localStorage.getItem("games-player-name") ?? ""); } catch { /* ignore */ } }, []);
+  useEffect(() => { try { setName(hebrewOnly(localStorage.getItem("games-player-name") ?? "")); } catch { /* ignore */ } }, []);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true); setError("");
@@ -54,8 +54,8 @@ export function NewRecordForm({ game, score, seconds, previous, onDone }: { game
         <span className="block text-[40px] leading-none">🏆</span>
         <span className="mt-2 block text-[24px] font-black text-gold">שברת את שיא האתר!</span>
         <span className="mt-1 block text-[15px] font-bold text-white/90">{score.toLocaleString("he-IL")} נקודות{previous ? ` · השיא הקודם ${previous.score.toLocaleString("he-IL")} של ${previous.name}` : ""}</span>
-        <label className="mt-4 block text-[13px] font-bold text-white/80" htmlFor="record-name">השם הפרטי שלך — יוצג לכל מי שנכנס למשחק</label>
-        <input id="record-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={14} autoFocus autoComplete="given-name" enterKeyHint="done"
+        <label className="mt-4 block text-[13px] font-bold text-white/80" htmlFor="record-name">השם הפרטי שלך בעברית (עד 10 אותיות) — יוצג לכל מי שנכנס למשחק</label>
+        <input id="record-name" value={name} onChange={(e) => setName(hebrewOnly(e.target.value))} maxLength={NAME_MAX} lang="he" dir="rtl" autoFocus autoComplete="given-name" enterKeyHint="done"
           className="mt-2 w-full rounded-2xl border-0 bg-white px-4 py-3 text-center text-[18px] font-black text-navy outline-none ring-2 ring-gold/60 focus:ring-gold" placeholder="למשל: נועה" />
         {error && <span className="mt-2 block text-[13px] font-bold text-rose-300">{error}</span>}
         <button type="submit" disabled={busy || name.trim().length < 2} className="mt-4 w-full rounded-full bg-gold px-5 py-3 text-[17px] font-black text-navy shadow-[0_4px_0_#b98c00] disabled:opacity-50">{busy ? "שומר…" : "שמירת השיא"}</button>

@@ -284,6 +284,7 @@ export function SpaceInvasion() {
   // מקלדת: חצים לתזוזה, רווח לירי, P להפסקה
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]")) return; // הקלדה בשדה (למשל שם לשיא) — לא משפיעה על המשחק
       const g = game.current;
       if (e.key === "ArrowLeft") { g.player.move = -1; e.preventDefault(); }
       else if (e.key === "ArrowRight") { g.player.move = 1; e.preventDefault(); }
@@ -291,6 +292,7 @@ export function SpaceInvasion() {
       else if (e.key === "p" || e.key === "P" || e.key === "פ") togglePause();
     };
     const up = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]")) return; // הקלדה בשדה (למשל שם לשיא) — לא משפיעה על המשחק
       const g = game.current;
       if ((e.key === "ArrowLeft" && g.player.move < 0) || (e.key === "ArrowRight" && g.player.move > 0)) g.player.move = 0;
       if (e.key === " ") g.fireHeld = false;
