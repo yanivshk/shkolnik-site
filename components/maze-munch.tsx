@@ -430,7 +430,7 @@ export function MazeMunch() {
         <span className="flex items-baseline gap-1"><span className="text-[11.5px] font-bold text-muted">ניקוד</span><span className="tabular text-[17px] font-black text-navy">{hud.score}</span></span>
         <span className="min-w-0"><RecordHud enabled={site.enabled} record={site.record} personal={hud.hi} /></span>
         <span className="flex items-baseline gap-1"><span className="text-[11.5px] font-bold text-muted">שלב</span><span className="tabular text-[17px] font-black text-navy">{hud.level}</span></span>
-        <span className="flex items-center gap-0.5" aria-label={`חיים: ${hud.lives}`}>{Array.from({ length: Math.max(0, Math.min(5, hud.lives)) }, (_, i) => <span key={i} className="h-3 w-3 rounded-[4px] bg-royal shadow-[inset_0_-2px_0_#ffd23f]" />)}</span>
+        <span className="flex items-center gap-0.5" aria-label={`חיים: ${hud.lives}`}>{Array.from({ length: Math.max(0, Math.min(5, hud.lives)) }, (_, i) => <LifeIcon key={i} />)}</span>
         <span className="flex items-center gap-1">
           <button type="button" onClick={() => { sound.current?.unlock(); setMuted((m) => !m); }} aria-label={muted ? "הפעלת צליל" : "השתקה"} className="grid h-8 w-8 place-items-center rounded-xl bg-royal/[0.06] text-[15px]">{muted ? "🔇" : "🔊"}</button>
           <button type="button" onClick={togglePause} disabled={phase === "intro" || phase === "over"} aria-label={phase === "paused" ? "המשך" : "הפסקה"} className="grid h-8 w-8 place-items-center rounded-xl bg-royal/[0.06] text-[12px] font-black text-royal disabled:opacity-40">{phase === "paused" ? "▶" : "❚❚"}</button>
@@ -564,5 +564,22 @@ function TouchPad({ onDir }: { onDir: (d: Dir) => void }) {
       ))}
       <span ref={knobEl} aria-hidden className="pointer-events-none absolute left-0 top-0 h-10 w-10 rounded-full bg-royal/25 opacity-0 ring-2 ring-royal/40 transition-opacity duration-100" />
     </div>
+  );
+}
+
+/** אייקון חיים: הדמות של Paci בקטן — רובוט כחול עם מגן זהב, פה, עיניים ואנטנה (כמו במסך המשחק) */
+function LifeIcon() {
+  return (
+    <svg viewBox="-12 -16 24 28" className="h-[19px] w-[17px]" aria-hidden>
+      <defs>
+        <radialGradient id="life-body" cx="35%" cy="30%" r="80%"><stop offset="0" stopColor="#7aa6ff" /><stop offset="1" stopColor="#1d4aa8" /></radialGradient>
+      </defs>
+      <circle cx="0" cy="-13" r="2" fill="#ffd23f" />
+      <rect x="-10" y="-10" width="20" height="20" rx="5.5" fill="url(#life-body)" />
+      <rect x="1.5" y="-6.6" width="7.5" height="13.2" rx="3" fill="#ffd23f" />
+      <rect x="1.5" y="-1.4" width="8.5" height="2.8" fill="#13306e" />
+      <circle cx="4.5" cy="-3.6" r="1.4" fill="#fff" />
+      <circle cx="4.5" cy="3.6" r="1.4" fill="#fff" />
+    </svg>
   );
 }
