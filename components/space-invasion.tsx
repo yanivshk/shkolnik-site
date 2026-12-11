@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ALIEN_H, ALIEN_W, H, PLAYER_W, PLAYER_Y, SHIELD_CELL, SHIELD_Y, W,
-  alienX, alienY, movePlayerBy, newGame, shieldX, step, type Event, type Game,
+  THEMES, alienX, alienY, movePlayerBy, newGame, shieldX, step, themeOf, type Event, type Game,
 } from "@/lib/space-game";
 
 /**
@@ -35,6 +35,13 @@ const SPRITES: Record<0 | 1 | 2, [string[], string[]]> = {
   ],
 };
 const ALIEN_COLORS = ["#f472b6", "#22d3ee", "#fbbf24"];
+/** צבעי רקע ומחסות לכל "עולם" (מתחלף כל שני שלבים) */
+const PALETTE = [
+  { bg: "#0b1a3f", shield: "#4ade80" },
+  { bg: "#1a1240", shield: "#fb923c" },
+  { bg: "#062a36", shield: "#a78bfa" },
+  { bg: "#2a0f2e", shield: "#38bdf8" },
+];
 const SHIP = [".......#.......", "......###......", "......###......", "....#######....", "..###########..", ".#############.", "###############", "##.##.....##.##"];
 const UFO = [".....######.....", "...##########...", ".##.##.##.##.##.", "################", "..###......###.."];
 
@@ -48,17 +55,24 @@ const STARS = Array.from({ length: 46 }, (_, i) => ({ x: (i * 97.3) % W, y: (i *
 
 function render(ctx: CanvasRenderingContext2D, g: Game, now: number) {
   ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-  ctx.fillStyle = "#0b1a3f"; ctx.fillRect(0, 0, W, H);
+  const pal = PALETTE[g.theme ?? 0] ?? PALETTE[0];
+  ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
   for (const s of STARS) { ctx.fillStyle = `rgba(255,255,255,${0.18 + 0.25 * Math.abs(Math.sin(now * (0.6 + s.s * 0.4) + s.x))})`; ctx.fillRect(Math.round(s.x), Math.round(s.y), 1, 1); }
   // קו קרקע
   ctx.fillStyle = "rgba(79,127,214,.55)"; ctx.fillRect(0, H - 8, W, 1);
 
   // מחסות
-  ctx.fillStyle = "#4ade80";
+  ctx.fillStyle = pal.shield;
   g.shields.forEach((s, i) => s.forEach((row, r) => row.forEach((on, c) => { if (on) ctx.fillRect(shieldX(i) + c * SHIELD_CELL, SHIELD_Y + r * SHIELD_CELL, SHIELD_CELL, SHIELD_CELL); })));
 
   // חייזרים
-  for (const a of g.aliens) if (a.alive) drawSprite(ctx, SPRITES[a.kind][g.frame], alienX(g, a), alienY(g, a), ALIEN_COLORS[a.kind]);
+  for (const a of g.aliens) {
+    if (!a.alive) continue;
+    const x = alienX(g, a), y = alienY(g, a);
+    drawSprite(ctx, SPRITES[a.kind][g.frame], x, y, ALIEN_COLORS[a.kind]);
+    // שריון: קסדת זהב מעל חייזר שצריך שתי פגיעות
+    if ((a.hp ?? 1) > 1) { ctx.fillStyle = "#ffd23f"; ctx.fillRect(Math.round(x) + 2, Math.round(y) - 2, ALIEN_W - 4, 1); ctx.fillRect(Math.round(x) + 4, Math.round(y) - 3, ALIEN_W - 8, 1); }
+  }
 
   // חללית בונוס
   if (g.ufo) drawSprite(ctx, UFO, g.ufo.x - 8, 18, Math.floor(now * 6) % 2 ? "#f87171" : "#fb923c");
@@ -84,7 +98,13 @@ function render(ctx: CanvasRenderingContext2D, g: Game, now: number) {
 
   if (g.state === "ready" || g.state === "cleared") {
     ctx.fillStyle = "#ffd23f"; ctx.font = "bold 12px system-ui, sans-serif"; ctx.textAlign = "center";
-    ctx.fillText(g.state === "ready" ? `שלב ${g.level} — היכונו!` : "כל הכבוד!", W / 2, SHIELD_Y - 16);
+    const fresh = g.level > 1 && g.level % 2 === 1;
+    ctx.fillText(g.state === "ready" ? (fresh ? `שלב ${g.level}: ${THEMES[g.theme ?? 0].name}!` : `שלב ${g.level} — היכונו!`) : "כל הכבוד!", W / 2, SHIELD_Y - 16);
+    if (g.state === "ready" && fresh) {
+      ctx.font = "bold 8px system-ui, sans-serif"; ctx.fillStyle = "rgba(255,255,255,.8)";
+      const tip = (THEMES[g.theme ?? 0].armorRow >= 0 ? "לחייזרים עם קסדה צריך שתי פגיעות" : THEMES[g.theme ?? 0].wave ? "המערך מתנדנד והפצצות מהירות יותר" : "");
+      if (tip) ctx.fillText(tip, W / 2, SHIELD_Y - 4);
+    }
   }
 }
 
@@ -133,6 +153,8 @@ class Sound {
   /** "פיו" רך ביריה */
   shoot() { this.tone(1150, 0.11, 0.035, 520); }
   /** פגיעה בחייזר: "פופ" של בועה + צליל קסילופון */
+  /** פגיעה בשריון: "טינג" מתכתי קטן */
+  armor() { this.pluck(this.midi(96), 0.045, 0, 0.12); this.tone(1800, 0.05, 0.02, 1400); }
   hit() { this.tone(500, 0.06, 0.06, 1100); this.pluck(this.midi(84), 0.06, 0.01, 0.18); }
   /** צעדי המערך: שני צלילי בס רכים לסירוגין */
   step() { this.beat = 1 - this.beat; this.pluck(this.midi(this.beat ? 45 : 40), 0.05, 0, 0.16); }
@@ -154,6 +176,10 @@ function loadSave(): Game | null {
     const o = JSON.parse(localStorage.getItem(SAVE_KEY) ?? "null");
     if (!o || !Array.isArray(o.aliens) || o.aliens.length !== 40 || !Array.isArray(o.shields) || !(o.lives > 0) || o.state === "over" || !Number.isFinite(o.score)) return null;
     o.fireHeld = false; o.player.move = 0;
+    // שמירות ישנות (לפני העולמות המתחלפים)
+    o.theme ??= themeOf(o.level);
+    o.total ??= 40;
+    for (const a of o.aliens) a.hp ??= 1;
     return o as Game;
   } catch { return null; }
 }
@@ -215,7 +241,7 @@ export function SpaceInvasion() {
     let raf = 0, last = performance.now(), acc = 0, lastHud = "";
     const play = (e: Event) => {
       const s = sound.current; if (!s) return;
-      ({ shoot: () => s.shoot(), hit: () => s.hit(), "ufo-hit": () => s.ufoHit(), "player-hit": () => s.playerHit(), step: () => s.step(), level: () => s.level(), ufo: () => s.ufo(), "extra-life": () => s.extra(), over: () => s.over() })[e]();
+      ({ shoot: () => s.shoot(), hit: () => s.hit(), armor: () => s.armor(), "ufo-hit": () => s.ufoHit(), "player-hit": () => s.playerHit(), step: () => s.step(), level: () => s.level(), ufo: () => s.ufo(), "extra-life": () => s.extra(), over: () => s.over() })[e]();
     };
     const loop = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000); last = now;

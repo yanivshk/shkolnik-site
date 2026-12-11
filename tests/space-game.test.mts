@@ -3,7 +3,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ALIEN_H, ALIEN_W, COLS, PLAYER_Y, ROWS, W, aliveCount, alienX, alienY, fire, movePlayerBy, newGame, step, stepInterval } from "../lib/space-game.ts";
+import { ALIEN_H, ALIEN_W, COLS, PLAYER_Y, ROWS, THEMES, W, aliveCount, alienX, alienY, fire, movePlayerBy, newGame, setupLevel, step, stepInterval, themeOf } from "../lib/space-game.ts";
 
 const play = (g: ReturnType<typeof newGame>) => { while (g.state === "ready") step(g, 1 / 120); };
 
@@ -96,6 +96,50 @@ test("סימולציה אקראית ארוכה בלי קריסה, והחייזר
       step(g, 1 / 120, rnd);
       for (const a of g.aliens) if (a.alive) { assert.ok(alienX(g, a) >= 0 && alienX(g, a) + ALIEN_W <= W, "בתוך המסך"); assert.ok(alienY(g, a) > 0); }
       assert.ok(Number.isFinite(g.score));
+    }
+  }
+});
+
+test("עולם חדש כל שני שלבים: מבנה, שריון וגל", () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map(themeOf), [0, 0, 1, 1, 2, 2, 3, 3, 0]);
+  for (let lv = 1; lv <= 8; lv++) {
+    const g = newGame(); g.level = lv; setupLevel(g);
+    const th = THEMES[g.theme];
+    assert.equal(aliveCount(g), th.mask.join("").split("#").length - 1, `שלב ${lv}`);
+    assert.equal(g.total, aliveCount(g));
+    assert.equal(g.aliens.length, ROWS * COLS);
+    if (th.armorRow >= 0) assert.ok(g.aliens.some((a) => a.alive && a.hp === 2));
+  }
+});
+
+test("חייזר משוריין צריך שתי פגיעות", () => {
+  const g = newGame(); g.level = 3; setupLevel(g); play(g);
+  for (const s of g.shields) for (const row of s) row.fill(false);
+  for (const a of g.aliens) if (a.r !== 0) a.alive = false;
+  const target = g.aliens.find((a) => a.alive && a.r === 0)!;
+  assert.equal(target.hp, 2);
+  const shootAt = () => {
+    g.player.x = alienX(g, target) + ALIEN_W / 2; fire(g);
+    const out: string[] = [];
+    for (let i = 0; i < 240 && g.shot; i++) { g.bombs = []; g.stepClock = -99; out.push(...step(g, 1 / 120, () => 0.99)); g.player.x = alienX(g, target) + ALIEN_W / 2; }
+    return out;
+  };
+  let ev = shootAt();
+  assert.ok(ev.includes("armor")); assert.ok(target.alive);
+  ev = shootAt();
+  assert.ok(ev.includes("hit")); assert.equal(target.alive, false);
+  assert.equal(g.score, 60);
+});
+
+test("סימולציה בכל העולמות בלי קריסה", () => {
+  let seed = 3; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let lv = 1; lv <= 8; lv++) {
+    const g = newGame(); g.level = lv; setupLevel(g);
+    for (let i = 0; i < 120 * 60 && g.state !== "over"; i++) {
+      if (rnd() < 0.05) g.player.move = ([-1, 0, 1] as const)[Math.floor(rnd() * 3)];
+      g.fireHeld = true;
+      step(g, 1 / 120, rnd);
+      for (const a of g.aliens) if (a.alive) assert.ok(alienX(g, a) >= 0 && alienX(g, a) + ALIEN_W <= W);
     }
   }
 });

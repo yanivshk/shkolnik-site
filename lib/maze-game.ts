@@ -26,6 +26,92 @@ export const MAZE = [
   "#o.......#.......o#",
   "###################",
 ];
+
+/** מבוך "גבעות" — מקורי */
+const MAZE_B = [
+  "###################",
+  "#o...............o#",
+  "#.##.####.####.##.#",
+  "#.##...........##.#",
+  "#....##.###.##....#",
+  "##.#.##.....##.#.##",
+  "##.#....#.#....#.##",
+  "#.................#",
+  "#.##..###-###..##.#",
+  "......#     #......",
+  "#.##..#######..##.#",
+  "#.................#",
+  "##.#.###.#.###.#.##",
+  "#....#.......#....#",
+  "#.##.#.##.##.#.##.#",
+  "#.##.....P.....##.#",
+  "#....#.#####.#....#",
+  "#.##.#.......#.##.#",
+  "#.##...##.##...##.#",
+  "#o...#.......#...o#",
+  "###################",
+];
+
+/** מבוך "מגדלים" — מקורי */
+const MAZE_C = [
+  "###################",
+  "#o..#.........#..o#",
+  "#.#.#.###.###.#.#.#",
+  "#.#.#.#.....#.#.#.#",
+  "#.......#.#.......#",
+  "###.###.#.#.###.###",
+  "#.......#.#.......#",
+  "#.................#",
+  "#.##..###-###..##.#",
+  "......#     #......",
+  "#.##..#######..##.#",
+  "#.................#",
+  "#.#.##.#####.##.#.#",
+  "#.#....#...#....#.#",
+  "#.##.#.#.#.#.#.##.#",
+  "#....#...P...#....#",
+  "##.#.####.####.#.##",
+  "#..#...........#..#",
+  "#.##.###.#.###.##.#",
+  "#o.......#.......o#",
+  "###################",
+];
+
+/** מבוך "יהלום" — מקורי */
+const MAZE_D = [
+  "###################",
+  "#o...............o#",
+  "#.##.#.##.##.#.##.#",
+  "#.##.#.##.##.#.##.#",
+  "#....#.......#....#",
+  "#.##.###.#.###.##.#",
+  "#.#......#......#.#",
+  "#.................#",
+  "#.##..###-###..##.#",
+  "......#     #......",
+  "#.##..#######..##.#",
+  "#.................#",
+  "#.#.###.###.###.#.#",
+  "#........#........#",
+  "###.##.#.#.#.##.###",
+  "#...#..#.P.#..#...#",
+  "#.#.#.##.#.##.#.#.#",
+  "#.#......#......#.#",
+  "#.####.#.#.#.####.#",
+  "#o.......#.......o#",
+  "###################",
+];
+
+/**
+ * המבוכים מתחלפים כל שני שלבים: 1–2 קלאסי, 3–4 גבעות, 5–6 מגדלים, 7–8 יהלום, ואז חוזר חלילה.
+ * לכולם אותו בית, שער, נקודת התחלה ומנהרה, וכולם נבדקים (הכל נגיש, בלי מבוי סתום).
+ */
+export const MAZES = [MAZE, MAZE_B, MAZE_C, MAZE_D];
+export const MAZE_NAMES = ["קלאסי", "גבעות", "מגדלים", "יהלום"];
+export const mazeIndex = (level: number) => Math.floor((level - 1) / 2) % MAZES.length;
+/** המבוך הפעיל של המשחק שרץ כרגע (נקבע בתחילת כל step ובהכנת שלב) */
+let CUR: string[] = MAZE;
+export const mazeOf = (g: { maze?: number }) => MAZES[g.maze ?? 0] ?? MAZE;
 export const COLS = MAZE[0].length;
 export const ROWS = MAZE.length;
 const GATE = { r: 8, c: 9 };
@@ -45,6 +131,7 @@ export type Event = "pellet" | "power" | "eat-chaser" | "death" | "level" | "bon
 
 export type Game = {
   level: number;
+  maze: number; // אינדקס ב-MAZES
   score: number;
   lives: number;
   pellets: Set<string>;
@@ -64,9 +151,9 @@ export type Game = {
 };
 
 const key = (r: number, c: number) => `${r},${c}`;
-export const isWall = (r: number, c: number) => {
+export const isWall = (r: number, c: number, m: string[] = CUR) => {
   if (r < 0 || r >= ROWS) return true;
-  const ch = MAZE[r][((c % COLS) + COLS) % COLS];
+  const ch = m[r][((c % COLS) + COLS) % COLS];
   return ch === "#";
 };
 const isGate = (r: number, c: number) => r === GATE.r && c === GATE.c;
@@ -94,9 +181,11 @@ export function newGame(): Game {
 }
 
 export function setupLevel(g: Game) {
+  g.maze = mazeIndex(g.level);
+  CUR = mazeOf(g);
   g.pellets = new Set();
   g.powers = new Set();
-  MAZE.forEach((row, r) => [...row].forEach((ch, c) => {
+  CUR.forEach((row, r) => [...row].forEach((ch, c) => {
     if (ch === ".") g.pellets.add(key(r, c));
     if (ch === "o") g.powers.add(key(r, c));
   }));
@@ -120,8 +209,11 @@ export function resetPositions(g: Game) {
 
 /* ---------------- מהירויות (תאים לשנייה) — מכוונות לרמה נוחה: השחקן מהיר בבירור מהרודפים ---------------- */
 const lv = (g: Game) => Math.min(g.level - 1, 8);
-export const playerSpeed = (g: Game) => 7.6 + lv(g) * 0.2;
-const chaserSpeed = (g: Game, ch: Chaser) => {
+/** מקדם מהירות כללי למשחק (0.8 = איטי ב-20% מהגרסה הקודמת) */
+const PACE = 0.8;
+export const playerSpeed = (g: Game) => (7.6 + lv(g) * 0.2) * PACE;
+const chaserSpeed = (g: Game, ch: Chaser) => chaserBase(g, ch) * PACE;
+const chaserBase = (g: Game, ch: Chaser) => {
   if (ch.mode === "eyes") return 14;
   if (ch.mode === "fright") return 3.8;
   if (ch.mode === "house" || ch.mode === "leaving") return 3.5;
@@ -224,6 +316,7 @@ function chooseDir(g: Game, ch: Chaser, r: number, c: number, rnd: () => number)
 export const BONUS_VALUES = [100, 300, 500, 700, 1000, 2000, 3000, 5000];
 
 export function step(g: Game, dt: number, rnd: () => number = Math.random): Event[] {
+  CUR = mazeOf(g);
   const ev: Event[] = [];
   g.stateT += dt;
   g.popups = g.popups.filter((p) => p.until > g.stateT || g.state !== "play");
@@ -334,7 +427,7 @@ export function deserializeGame(s: string | null): Game | null {
     if (o?.v !== 1 || !Array.isArray(o.pellets) || !Array.isArray(o.powers) || !Array.isArray(o.chasers) || o.chasers.length !== 4 || !o.player) return null;
     if (!Number.isFinite(o.score) || !Number.isFinite(o.level) || !(o.lives > 0) || o.state === "over") return null;
     delete o.v;
-    return { ...o, pellets: new Set(o.pellets), powers: new Set(o.powers) } as Game;
+    return { ...o, maze: o.maze ?? mazeIndex(o.level), pellets: new Set(o.pellets), powers: new Set(o.powers) } as Game;
   } catch {
     return null;
   }
