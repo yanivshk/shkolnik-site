@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { TouchSurface } from "@/components/touch-surface";
 import { NewRecordForm, RecordHud, beatsRecord, useSiteRecord } from "@/components/game-record";
 import {
   ALIEN_H, ALIEN_W, H, PLAYER_W, PLAYER_Y, SHIELD_CELL, SHIELD_Y, W,
@@ -338,7 +339,7 @@ export function SpaceInvasion() {
               <span className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full bg-gold px-5 py-2.5 text-[17px] font-black text-navy shadow-[0_4px_0_#b98c00]">
                 ▶ {phase === "paused" ? "המשך" : phase === "over" ? "משחק חדש" : "התחלה"}
               </span>
-              {phase === "intro" && <span className="mt-4 block px-6 text-[13px] leading-relaxed text-white/80">עצרו את הפלישה לפני שהחייזרים נוחתים. גררו אצבע בקוביה שמתחת למסך ימינה ושמאלה — וכל עוד האצבע בקוביה, התותח יורה.</span>}
+              {phase === "intro" && <span className="mt-4 block px-6 text-[13px] leading-relaxed text-white/80">עצרו את הפלישה לפני שהחייזרים נוחתים. גררו אצבע ימינה ושמאלה בכל מקום בחצי התחתון של המסך — וכל עוד האצבע על המסך, התותח יורה.</span>}
             </span>
           </button>
         ))}
@@ -346,7 +347,7 @@ export function SpaceInvasion() {
 
       {/* קוביית שליטה: גרירה ימינה/שמאלה מזיזה את התותח, אצבע על הקובייה = ירי */}
       <div className="mt-2.5 flex justify-center">
-        <ShooterPad onDown={padDown} onMove={padMove} onUp={padUp} />
+        <ShooterPad onDown={padDown} onMove={padMove} onUp={padUp} active={phase === "running"} />
       </div>
     </div>
   );
@@ -356,8 +357,8 @@ export function SpaceInvasion() {
  * קוביית מגע לירי: כמו משטח מגע במחשב נייד — התותח זז באותה מידה שהאצבע זזה (ביחס קבוע),
  * וכל עוד האצבע על הקובייה התותח יורה. אצבע אחת בלבד.
  */
-const GAIN = 1.35; // יחידות משחק לכל פיקסל גרירה
-function ShooterPad({ onDown, onMove, onUp }: { onDown: () => void; onMove: (dx: number) => void; onUp: () => void }) {
+const GAIN = 1.215; // יחידות משחק לכל פיקסל גרירה (10% פחות רגיש מ-1.35)
+function ShooterPad({ onDown, onMove, onUp, active }: { onDown: () => void; onMove: (dx: number) => void; onUp: () => void; active: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const knobEl = useRef<HTMLSpanElement>(null);
   const finger = useRef<{ id: number; x: number } | null>(null);
@@ -365,17 +366,21 @@ function ShooterPad({ onDown, onMove, onUp }: { onDown: () => void; onMove: (dx:
   const [firing, setFiring] = useState(false);
   const litTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // העיגול בקובייה מראה את תנועת האצבע מנקודת ההתחלה — גם כשהאצבע בכל מקום בחצי התחתון של המסך
+  const start = useRef<{ x: number; y: number } | null>(null);
   const place = (x: number, y: number) => {
-    const r = ref.current!.getBoundingClientRect(), k = knobEl.current;
-    if (!k) return;
+    const r = ref.current?.getBoundingClientRect(), k = knobEl.current, s = start.current;
+    if (!r || !k || !s) return;
     k.style.opacity = "1";
-    k.style.transform = `translate(${Math.min(r.width - 20, Math.max(20, x - r.left)) - 20}px, ${Math.min(r.height - 20, Math.max(20, y - r.top)) - 20}px)`;
+    const kx = Math.min(r.width - 20, Math.max(20, r.width / 2 + (x - s.x) * 0.8)), ky = Math.min(r.height - 20, Math.max(20, r.height / 2 + (y - s.y) * 0.8));
+    k.style.transform = `translate(${kx - 20}px, ${ky - 20}px)`;
   };
   const down = (e: React.PointerEvent) => {
     e.preventDefault();
     if (finger.current) return;
-    ref.current?.setPointerCapture(e.pointerId);
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
     finger.current = { id: e.pointerId, x: e.clientX };
+    start.current = { x: e.clientX, y: e.clientY };
     place(e.clientX, e.clientY);
     setFiring(true);
     onDown();
@@ -404,7 +409,7 @@ function ShooterPad({ onDown, onMove, onUp }: { onDown: () => void; onMove: (dx:
 
   const arrow = { left: "M15 6l-6 6 6 6", right: "M9 6l6 6-6 6" };
   return (
-    <div
+    <><TouchSurface active={active} onDown={down} onMove={move} onUp={up} label="משטח שליטה — גררו ימינה ושמאלה בכל מקום בחצי התחתון של המסך; אצבע על המסך יורה" /><div
       ref={ref}
       role="group"
       aria-label="קוביית שליטה — גררו ימינה ושמאלה, אצבע על הקובייה יורה"
@@ -426,6 +431,6 @@ function ShooterPad({ onDown, onMove, onUp }: { onDown: () => void; onMove: (dx:
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M12 4v6M12 14v6M4 12h6M14 12h6" /><circle cx="12" cy="12" r="1.6" fill="currentColor" /></svg>
       </span>
       <span ref={knobEl} aria-hidden className="pointer-events-none absolute left-0 top-0 h-10 w-10 rounded-full bg-royal/25 opacity-0 ring-2 ring-royal/40 transition-opacity duration-100" />
-    </div>
+    </div></>
   );
 }

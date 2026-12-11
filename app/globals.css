@@ -321,3 +321,7 @@ html.hide-native-scroll::-webkit-scrollbar, html.hide-native-scroll body::-webki
 .pad { border: 1px solid rgba(29,74,168,.18); background-color: #f7f9ff;
   background-image: linear-gradient(170deg, rgba(255,255,255,.9), rgba(232,239,252,.9)), radial-gradient(rgba(29,74,168,.12) 1px, transparent 1px); background-size: auto, 12px 12px;
   box-shadow: inset 0 1.5px 0 #fff, inset 0 -6px 14px -10px rgba(19,48,110,.35), 0 10px 22px -16px rgba(19,48,110,.6); }
+
+/* משחקים: בזמן משחק — החצי התחתון של המסך הוא משטח שליטה בלבד */
+.game-surface { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+html.game-touch, html.game-touch body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
