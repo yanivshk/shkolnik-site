@@ -129,7 +129,8 @@ export function SavingsCalc() {
 
       <SliderField label="הפקדה חודשית" value={monthly} onChange={setMonthly} min={0} max={10000} step={50} unit="₪"
         presets={[{ label: "500", value: 500 }, { label: "1,000", value: 1000 }, { label: "2,000", value: 2000 }, { label: "5,000", value: 5000 }]} />
-      <SliderField label="סכום התחלתי" value={initial} onChange={setInitial} min={0} max={500000} step={1000} unit="₪" />
+      <SliderField label="סכום התחלתי" value={initial} onChange={setInitial} min={0} max={3000000} step={5000} unit="₪"
+        presets={[{ label: "50 אלף", value: 50000 }, { label: "250 אלף", value: 250000 }, { label: "1 מיליון", value: 1000000 }, { label: "3 מיליון", value: 3000000 }]} />
       <SliderField label="תקופת החיסכון" value={years} onChange={(v) => setYears(Math.max(1, Math.round(v)))} min={1} max={40} step={1} unit="שנים"
         presets={[{ label: "5", value: 5 }, { label: "10", value: 10 }, { label: "18", value: 18 }, { label: "25", value: 25 }, { label: "30", value: 30 }]} />
       <SliderField label="תשואה שנתית צפויה" value={ret} onChange={setRet} min={0} max={12} step={0.1} unit="%" digits={1}
