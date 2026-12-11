@@ -4,9 +4,10 @@ import { checkRecord, type GameId, type GameRecord } from "./game-records-core";
 
 /**
  * שיאי המשחקים — נשמרים במאגר Vercel Blob פרטי (קובץ JSON אחד לכל משחק).
- * אם המאגר לא מחובר (אין BLOB_READ_WRITE_TOKEN) — הפיצ'ר פשוט כבוי והמשחקים עובדים כרגיל.
+ * אם המאגר לא מחובר (אין BLOB_STORE_ID / BLOB_READ_WRITE_TOKEN) — הפיצ'ר פשוט כבוי והמשחקים עובדים כרגיל.
  */
-export const recordsEnabled = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+// מאגר מחובר: בדרך החדשה של Vercel (BLOB_STORE_ID + OIDC אוטומטי) או בטוקן הישן
+export const recordsEnabled = () => Boolean(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN);
 const path = (game: GameId) => `records/${game}.json`;
 /** המאגר יכול להיות פרטי (מומלץ) או ציבורי — מנסים פרטי, ואם המאגר ציבורי עוברים אליו ושומרים את הבחירה */
 let access: "private" | "public" = "private";
