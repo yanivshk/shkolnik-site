@@ -8,6 +8,10 @@
  * - נקודת זיכוי: 242 ₪ לחודש (מוקפאת 2025–2027).
  * - ביטוח לאומי ובריאות לעובד שכיר: עד 7,703 ₪ — 1.04% + 3.23%; מ-7,703 עד התקרה 51,910 ₪ — 7% + 5.17%.
  * - זיכוי 35% על הפקדת העובד לפנסיה, עד 7% משכר של עד 9,700 ₪ בחודש.
+ * - ביטוח לאומי מעסיק: 4.51% עד 7,703 ₪ ו-7.6% עד התקרה.
+ * - הפרשות מעסיק: פנסיה (תגמולים) 6.5%, פיצויים 6% או 8.33%, קרן השתלמות 7.5%.
+ *   קרן השתלמות: הפקדת מעסיק על שכר מעל 15,712 ₪ נזקפת כהכנסה (מס הכנסה וביטוח לאומי).
+ *   פנסיה: תגמולי מעסיק פטורים עד 7.5% משכר של עד 34,423 ₪; פיצויים פטורים עד 3,798 ₪ לחודש — העודף נזקף להכנסה החייבת במס.
  */
 
 export const TAX_2026 = {
@@ -31,6 +35,14 @@ export const TAX_2026 = {
   pensionCreditRate: 0.35,
   pensionCreditPct: 0.07,
   pensionCreditSalaryCap: 9700,
+  employerNiReduced: 0.0451,
+  employerNiFull: 0.076,
+  employerPension: 0.065,
+  employerStudy: 0.075,
+  studyCap: 15712,
+  pensionExemptPct: 0.075,
+  pensionExemptSalaryCap: 34423,
+  severanceExemptMonthly: 3798,
 } as const;
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -57,6 +69,7 @@ export type SalaryInput = {
   creditPoints: number; // 2.25 גבר, 2.75 אישה, ועוד נקודות (ילדים, תואר...)
   pensionPct: number; // הפרשת עובד לפנסיה (בדרך כלל 6%), 0 = בלי
   studyFundPct: number; // הפרשת עובד לקרן השתלמות (בדרך כלל 2.5%), 0 = בלי
+  severancePct?: number; // הפרשת מעסיק לפיצויים: 0.06 או 0.0833 (רק כשיש פנסיה)
 };
 
 export type SalaryResult = {
@@ -72,6 +85,15 @@ export type SalaryResult = {
   pensionCredit: number;
   marginal: number; // מס שולי על השקל הבא: מס הכנסה + ביטוח לאומי ובריאות
   effectiveTax: number; // כל הניכויים החובה (מס + ב"ל + בריאות) מתוך הברוטו
+  // הפרשות המעסיק ועלות מעסיק
+  employerPension: number;
+  employerSeverance: number;
+  employerStudy: number;
+  employerNi: number;
+  employerCost: number;
+  studyBenefit: number; // שווי קרן השתלמות (הפקדת מעסיק מעל התקרה) — נזקף להכנסה
+  pensionBenefit: number; // שווי הפרשות מעסיק לפנסיה/פיצויים מעל הפטור — נזקף להכנסה החייבת במס
+  totalSavings: number; // כל מה שנחסך לטובת העובד בחודש: פנסיה + פיצויים + השתלמות (עובד ומעסיק)
 };
 
 export function grossToNet(i: SalaryInput): SalaryResult {
@@ -79,16 +101,26 @@ export function grossToNet(i: SalaryInput): SalaryResult {
   const gross = Math.max(0, i.gross);
   const pension = gross * i.pensionPct;
   const studyFund = gross * i.studyFundPct;
-  const taxBeforeCredits = bracketTax(gross);
+  const hasPension = i.pensionPct > 0, hasStudy = i.studyFundPct > 0;
+  const employerPension = hasPension ? gross * T.employerPension : 0;
+  const employerSeverance = hasPension ? gross * (i.severancePct ?? 0.06) : 0;
+  const employerStudy = hasStudy ? gross * T.employerStudy : 0;
+  // שווי: הפקדות מעסיק מעל הפטור נזקפות להכנסת העובד
+  const studyBenefit = hasStudy ? T.employerStudy * Math.max(0, gross - T.studyCap) : 0;
+  const pensionBenefit = Math.max(0, employerPension - T.pensionExemptPct * Math.min(gross, T.pensionExemptSalaryCap)) + Math.max(0, employerSeverance - T.severanceExemptMonthly);
+  const taxable = gross + studyBenefit + pensionBenefit;
+  const niBase = gross + studyBenefit;
+  const taxBeforeCredits = bracketTax(taxable);
   const pointsCredit = Math.max(0, i.creditPoints) * T.creditPoint;
   const pensionCredit = T.pensionCreditRate * Math.min(pension, T.pensionCreditPct * Math.min(gross, T.pensionCreditSalaryCap));
   const incomeTax = Math.max(0, taxBeforeCredits - pointsCredit - pensionCredit);
-  const insured = Math.min(gross, T.niMax), reduced = Math.min(insured, T.niReducedUpTo), full = Math.max(0, insured - T.niReducedUpTo);
+  const insured = Math.min(niBase, T.niMax), reduced = Math.min(insured, T.niReducedUpTo), full = Math.max(0, insured - T.niReducedUpTo);
   const nationalInsurance = reduced * T.niReduced + full * T.niFull;
   const health = reduced * T.healthReduced + full * T.healthFull;
   const net = gross - incomeTax - nationalInsurance - health - pension - studyFund;
-  const niMarginal = gross < T.niReducedUpTo ? T.niReduced + T.healthReduced : gross < T.niMax ? T.niFull + T.healthFull : 0;
-  const taxMarginal = taxBeforeCredits - pointsCredit - pensionCredit > 0 ? marginalRate(gross) : 0;
+  const niMarginal = niBase < T.niReducedUpTo ? T.niReduced + T.healthReduced : niBase < T.niMax ? T.niFull + T.healthFull : 0;
+  const taxMarginal = taxBeforeCredits - pointsCredit - pensionCredit > 0 ? marginalRate(taxable) : 0;
+  const employerNi = reduced * T.employerNiReduced + full * T.employerNiFull;
   return {
     gross,
     incomeTax: round2(incomeTax),
@@ -102,6 +134,14 @@ export function grossToNet(i: SalaryInput): SalaryResult {
     pensionCredit: round2(pensionCredit),
     marginal: taxMarginal + niMarginal,
     effectiveTax: gross > 0 ? (incomeTax + nationalInsurance + health) / gross : 0,
+    employerPension: round2(employerPension),
+    employerSeverance: round2(employerSeverance),
+    employerStudy: round2(employerStudy),
+    employerNi: round2(employerNi),
+    employerCost: round2(gross + employerPension + employerSeverance + employerStudy + employerNi),
+    studyBenefit: round2(studyBenefit),
+    pensionBenefit: round2(pensionBenefit),
+    totalSavings: round2(pension + studyFund + employerPension + employerSeverance + employerStudy),
   };
 }
 
