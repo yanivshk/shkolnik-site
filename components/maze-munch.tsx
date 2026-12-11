@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { NewRecordForm, RecordPill, beatsRecord, useSiteRecord } from "@/components/game-record";
 import { COLS, MAZE_NAMES, ROWS, deserializeGame, mazeOf, newGame, serializeGame, setWant, step, type Dir, type Event, type Game } from "@/lib/maze-game";
 
 /**
@@ -294,6 +295,10 @@ function render(ctx: CanvasRenderingContext2D, g: Game, now: number) {
 type Phase = "intro" | "running" | "paused" | "over";
 
 export function MazeMunch() {
+  // שיא האתר (משותף לכל המשחקים מכל המכשירים) וזמן משחק — לבדיקת סבירות בשרת
+  const site = useSiteRecord("maze-munch");
+  const played = useRef(0);
+  const [recordOpen, setRecordOpen] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const game = useRef<Game>(newGame());
   const sound = useRef<Sound | null>(null);
@@ -312,14 +317,14 @@ export function MazeMunch() {
       setMuted(localStorage.getItem("maze-munch-mute") === "1");
       // משחק שנשמר ביציאה הקודמת — מוצג מושהה עם אפשרות להמשיך
       const saved = deserializeGame(localStorage.getItem(SAVE_KEY));
-      if (saved) { game.current = saved; setHud({ score: saved.score, hi: Math.max(hi, saved.score), lives: saved.lives, level: saved.level }); setResumed(true); setP("paused"); }
+      if (saved) { played.current = Number(localStorage.getItem(SAVE_KEY + "-t")) || 0; game.current = saved; setHud({ score: saved.score, hi: Math.max(hi, saved.score), lives: saved.lives, level: saved.level }); setResumed(true); setP("paused"); }
     } catch { /* ignore */ }
   }, []);
   /** שמירת המשחק הנוכחי (אם הוא באמצע) — נקרא ביציאה מהדף או מהאפליקציה */
   const save = useCallback(() => {
     try {
       const g = game.current;
-      if ((phaseRef.current === "running" || phaseRef.current === "paused") && g.state !== "over") localStorage.setItem(SAVE_KEY, serializeGame(g));
+      if ((phaseRef.current === "running" || phaseRef.current === "paused") && g.state !== "over") { localStorage.setItem(SAVE_KEY, serializeGame(g)); localStorage.setItem(SAVE_KEY + "-t", String(Math.round(played.current))); }
       else localStorage.removeItem(SAVE_KEY);
     } catch { /* ignore */ }
   }, []);
@@ -327,7 +332,7 @@ export function MazeMunch() {
 
   const start = useCallback(() => {
     sound.current?.unlock();
-    if (phaseRef.current === "over" || phaseRef.current === "intro") { game.current = newGame(); sound.current?.start(); try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ } }
+    if (phaseRef.current === "over" || phaseRef.current === "intro") { game.current = newGame(); played.current = 0; sound.current?.start(); try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_KEY + "-t"); } catch { /* ignore */ } }
     setResumed(false);
     setP("running");
   }, []);
@@ -349,11 +354,12 @@ export function MazeMunch() {
       const g = game.current;
       if (phaseRef.current === "running") {
         acc += dt;
+        played.current += dt;
         while (acc >= 1 / 120) {
           acc -= 1 / 120;
           const ev = step(g, 1 / 120);
           for (const e of ev) play(e);
-          if (g.state === "over") { setP("over"); try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ } break; }
+          if (g.state === "over") { setP("over"); setRecordOpen(true); try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ } break; }
         }
         const total = g.pellets.size + g.powers.size;
         sound.current?.setLoop(
@@ -443,6 +449,10 @@ export function MazeMunch() {
           onClick={() => { if (phase === "intro" || phase === "over") start(); }}
           aria-label="מסך המשחק — החליקו או השתמשו בחיצים"
         />
+        {phase !== "over" && <RecordPill record={site.record} />}
+        {phase === "over" && recordOpen && beatsRecord(site.enabled, site.record, hud.score) && (
+          <NewRecordForm game="maze-munch" score={hud.score} seconds={played.current} previous={site.record} onDone={(r) => { if (r) site.setRecord(r); setRecordOpen(false); }} />
+        )}
         {phase !== "running" && (resumed ? (
           <div className="absolute inset-0 grid place-items-center bg-[#0b1a3f]/75 text-center text-white backdrop-blur-[2px]">
             <span>
@@ -457,6 +467,7 @@ export function MazeMunch() {
             <span>
               <span className="block text-[30px] font-black text-gold">{phase === "over" ? "המשחק נגמר" : phase === "paused" ? "הפסקה" : "Paci"}</span>
               {phase === "over" && <span className="mt-1 block text-[16px] font-bold">ניקוד: {hud.score}</span>}
+              {phase === "over" && site.record && <span className="mt-1 block text-[13px] font-bold text-white/80">🏆 שיא האתר: {site.record.score.toLocaleString("he-IL")} · {site.record.name}</span>}
               <span className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full bg-gold px-5 py-2.5 text-[17px] font-black text-navy shadow-[0_4px_0_#b98c00]">
                 ▶ {phase === "paused" ? "המשך" : phase === "over" ? "משחק חדש" : "התחלה"}
               </span>
