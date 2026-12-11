@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { NewRecordForm, RecordPill, beatsRecord, useSiteRecord } from "@/components/game-record";
+import { NewRecordForm, RecordHud, beatsRecord, useSiteRecord } from "@/components/game-record";
 import {
   ALIEN_H, ALIEN_W, H, PLAYER_W, PLAYER_Y, SHIELD_CELL, SHIELD_Y, W,
   THEMES, alienX, alienY, movePlayerBy, newGame, shieldX, step, themeOf, type Event, type Game,
@@ -305,9 +305,9 @@ export function SpaceInvasion() {
     <div className="select-none">
       {/* לוח תוצאות — שורה אחת דקה */}
       <div className="mb-2 flex items-center justify-between gap-1.5 rounded-2xl border border-royal/10 bg-white px-3 py-1.5" dir="rtl">
-        {[["ניקוד", hud.score], ["שיא", hud.hi], ["שלב", hud.level]].map(([k, v]) => (
-          <span key={k as string} className="flex items-baseline gap-1"><span className="text-[11.5px] font-bold text-muted">{k}</span><span className="tabular text-[17px] font-black text-navy">{v}</span></span>
-        ))}
+        <span className="flex items-baseline gap-1"><span className="text-[11.5px] font-bold text-muted">ניקוד</span><span className="tabular text-[17px] font-black text-navy">{hud.score}</span></span>
+        <span className="min-w-0"><RecordHud enabled={site.enabled} record={site.record} personal={hud.hi} /></span>
+        <span className="flex items-baseline gap-1"><span className="text-[11.5px] font-bold text-muted">שלב</span><span className="tabular text-[17px] font-black text-navy">{hud.level}</span></span>
         <span className="flex items-center gap-0.5" aria-label={`חיים: ${hud.lives}`}>{Array.from({ length: Math.max(0, Math.min(5, hud.lives)) }, (_, i) => <span key={i} className="h-3 w-3 rounded-[4px] bg-royal shadow-[inset_0_-2px_0_#ffd23f]" />)}</span>
         <span className="flex items-center gap-1">
           <button type="button" onClick={() => { sound.current?.unlock(); setMuted((m) => !m); }} aria-label={muted ? "הפעלת צליל" : "השתקה"} className="grid h-8 w-8 place-items-center rounded-xl bg-royal/[0.06] text-[15px]">{muted ? "🔇" : "🔊"}</button>
@@ -317,7 +317,6 @@ export function SpaceInvasion() {
 
       <div className="relative mx-auto overflow-hidden rounded-[22px] shadow-[0_20px_44px_-22px_rgba(11,26,63,.9)] ring-1 ring-royal/20" style={{ maxWidth: `min(460px, calc((100svh - 350px) * ${W / H}))` }}>
         <canvas ref={canvas} width={W * SCALE} height={H * SCALE} className="block w-full touch-none bg-[#0b1a3f]" style={{ aspectRatio: `${W} / ${H}`, imageRendering: "pixelated" }} aria-label="מסך המשחק" />
-        {phase !== "over" && <RecordPill record={site.record} />}
         {phase === "over" && recordOpen && beatsRecord(site.enabled, site.record, hud.score) && (
           <NewRecordForm game="space-invasion" score={hud.score} seconds={played.current} previous={site.record} onDone={(r) => { if (r) site.setRecord(r); setRecordOpen(false); }} />
         )}
