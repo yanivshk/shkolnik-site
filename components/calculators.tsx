@@ -14,7 +14,7 @@ export function SalaryCalc() {
   const [sex, setSex] = useState<"m" | "f">("m");
   const [extra, setExtra] = useState(0);
   const [pension, setPension] = useState(true);
-  const [study, setStudy] = useState(false);
+  const [study, setStudy] = useState(true);
   const points = (sex === "m" ? 2.25 : 2.75) + extra;
   const r = useMemo(() => grossToNet({ gross, creditPoints: points, pensionPct: pension ? 0.06 : 0, studyFundPct: study ? 0.025 : 0 }), [gross, points, pension, study]);
   const parts = [

@@ -15,7 +15,7 @@ export const MENU = [
   { href: "/kupot-gemel", label: "קופות גמל" },
   { href: "/pension", label: "פנסיה - ביטוח מנהלים" },
   { href: "/shopping", label: "קניות" },
-  { href: "/salary-calculator", label: "מחשבון ברוטו נטו" },
+  { href: "/salary-calculator", label: "מחשבון מברוטו לנטו" },
   { href: "/savings-calculator", label: "מחשבון חיסכון" },
   { href: "/loan-calculator", label: "מחשבון הלוואה" },
   { href: "/maze-munch", label: "Paci" },
