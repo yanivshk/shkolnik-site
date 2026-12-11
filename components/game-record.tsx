@@ -21,16 +21,6 @@ export function useSiteRecord(game: GameId) {
 /** האם ניקוד שובר את שיא האתר */
 export const beatsRecord = (enabled: boolean, record: GameRecord | null, score: number) => enabled && score > 0 && (!record || score > record.score);
 
-/** תווית שיא קטנה מעל מסך המשחק */
-export function RecordPill({ record }: { record: GameRecord | null }) {
-  if (!record) return null;
-  return (
-    <span className="pointer-events-none absolute left-1/2 top-1.5 z-[5] max-w-[92%] -translate-x-1/2 truncate rounded-full bg-[#0b1a3f]/80 px-3 py-0.5 text-[11.5px] font-bold text-white ring-1 ring-gold/50" dir="rtl">
-      🏆 שיא האתר: <span className="tabular text-gold">{record.score.toLocaleString("he-IL")}</span> · {record.name}
-    </span>
-  );
-}
-
 /** חלון "שברת את השיא!" — הזנת שם פרטי ושמירה בשרת */
 export function NewRecordForm({ game, score, seconds, previous, onDone }: { game: GameId; score: number; seconds: number; previous: GameRecord | null; onDone: (r: GameRecord | null) => void }) {
   const [name, setName] = useState("");
@@ -62,5 +52,24 @@ export function NewRecordForm({ game, score, seconds, previous, onDone }: { game
         <button type="button" onClick={() => onDone(null)} className="mt-2 block w-full py-1.5 text-[13px] font-bold text-white/70 underline underline-offset-4">דילוג</button>
       </form>
     </div>
+  );
+}
+
+/**
+ * שיא האתר בשורת הניקוד — תמיד גלוי: גביע, הניקוד, ומתחתיו מי שבר אותו.
+ * כשהמאגר לא מחובר — מציג את השיא האישי במכשיר, כמו קודם.
+ */
+export function RecordHud({ enabled, record, personal }: { enabled: boolean; record: GameRecord | null; personal: number }) {
+  if (!enabled) {
+    return <span className="flex items-baseline gap-1"><span className="text-[11.5px] font-bold text-muted">שיא</span><span className="tabular text-[17px] font-black text-navy">{personal}</span></span>;
+  }
+  return (
+    <span className="flex min-w-0 items-center gap-1" aria-label={record ? `שיא האתר: ${record.score} נקודות, ${record.name}` : "שיא האתר: עדיין אין"}>
+      <span className="text-[17px] leading-none" aria-hidden>🏆</span>
+      <span className="flex min-w-0 flex-col leading-[1.05]">
+        <span className="tabular text-[15px] font-black text-navy">{record ? record.score.toLocaleString("he-IL") : "—"}</span>
+        <span className="max-w-[78px] truncate text-[11px] font-black text-[#b7791f]">{record ? record.name : "שברו ראשונים!"}</span>
+      </span>
+    </span>
   );
 }

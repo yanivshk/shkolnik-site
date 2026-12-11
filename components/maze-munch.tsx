@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { NewRecordForm, RecordPill, beatsRecord, useSiteRecord } from "@/components/game-record";
+import { NewRecordForm, RecordHud, beatsRecord, useSiteRecord } from "@/components/game-record";
 import { COLS, MAZE_NAMES, ROWS, deserializeGame, mazeOf, newGame, serializeGame, setWant, step, type Dir, type Event, type Game } from "@/lib/maze-game";
 
 /**
@@ -427,9 +427,9 @@ export function MazeMunch() {
     <div className="select-none">
       {/* לוח תוצאות — שורה אחת דקה */}
       <div className="mb-2 flex items-center justify-between gap-1.5 rounded-2xl border border-royal/10 bg-white px-3 py-1.5" dir="rtl">
-        {[["ניקוד", hud.score], ["שיא", hud.hi], ["שלב", hud.level]].map(([k, v]) => (
-          <span key={k as string} className="flex items-baseline gap-1"><span className="text-[11.5px] font-bold text-muted">{k}</span><span className="tabular text-[17px] font-black text-navy">{v}</span></span>
-        ))}
+        <span className="flex items-baseline gap-1"><span className="text-[11.5px] font-bold text-muted">ניקוד</span><span className="tabular text-[17px] font-black text-navy">{hud.score}</span></span>
+        <span className="min-w-0"><RecordHud enabled={site.enabled} record={site.record} personal={hud.hi} /></span>
+        <span className="flex items-baseline gap-1"><span className="text-[11.5px] font-bold text-muted">שלב</span><span className="tabular text-[17px] font-black text-navy">{hud.level}</span></span>
         <span className="flex items-center gap-0.5" aria-label={`חיים: ${hud.lives}`}>{Array.from({ length: Math.max(0, Math.min(5, hud.lives)) }, (_, i) => <span key={i} className="h-3 w-3 rounded-[4px] bg-royal shadow-[inset_0_-2px_0_#ffd23f]" />)}</span>
         <span className="flex items-center gap-1">
           <button type="button" onClick={() => { sound.current?.unlock(); setMuted((m) => !m); }} aria-label={muted ? "הפעלת צליל" : "השתקה"} className="grid h-8 w-8 place-items-center rounded-xl bg-royal/[0.06] text-[15px]">{muted ? "🔇" : "🔊"}</button>
@@ -450,7 +450,6 @@ export function MazeMunch() {
           onClick={() => { if (phase === "intro" || phase === "over") start(); }}
           aria-label="מסך המשחק — החליקו או השתמשו בחיצים"
         />
-        {phase !== "over" && <RecordPill record={site.record} />}
         {phase === "over" && recordOpen && beatsRecord(site.enabled, site.record, hud.score) && (
           <NewRecordForm game="maze-munch" score={hud.score} seconds={played.current} previous={site.record} onDone={(r) => { if (r) site.setRecord(r); setRecordOpen(false); }} />
         )}
