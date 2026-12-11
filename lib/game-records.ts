@@ -8,11 +8,23 @@ import { checkRecord, type GameId, type GameRecord } from "./game-records-core";
  */
 export const recordsEnabled = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN);
 const path = (game: GameId) => `records/${game}.json`;
+/** המאגר יכול להיות פרטי (מומלץ) או ציבורי — מנסים פרטי, ואם המאגר ציבורי עוברים אליו ושומרים את הבחירה */
+let access: "private" | "public" = "private";
+async function withAccess<T>(fn: (a: "private" | "public") => Promise<T>): Promise<T> {
+  try { return await fn(access); }
+  catch (e) {
+    const other = access === "private" ? "public" : "private";
+    const r = await fn(other);
+    access = other;
+    void e;
+    return r;
+  }
+}
 
 export async function readRecord(game: GameId): Promise<GameRecord | null> {
   if (!recordsEnabled()) return null;
   try {
-    const r = await get(path(game), { access: "private", useCache: false });
+    const r = await withAccess((a) => get(path(game), { access: a, useCache: false }));
     if (!r || r.statusCode !== 200 || !r.stream) return null;
     const o = JSON.parse(await new Response(r.stream).text());
     return Number.isFinite(o?.score) && typeof o?.name === "string" ? { score: o.score, name: o.name, at: String(o.at ?? "") } : null;
@@ -27,6 +39,6 @@ export async function submitRecord(game: GameId, body: unknown): Promise<{ ok: t
   const res = checkRecord(game, body, current);
   if (!res.ok) return { ok: false, error: res.error, record: current };
   const record: GameRecord = { score: res.score, name: res.name, at: new Date().toISOString() };
-  await put(path(game), JSON.stringify(record), { access: "private", allowOverwrite: true, addRandomSuffix: false, contentType: "application/json" });
+  await withAccess((a) => put(path(game), JSON.stringify(record), { access: a, allowOverwrite: true, addRandomSuffix: false, contentType: "application/json", ...(a === "public" ? { cacheControlMaxAge: 60 } : {}) }));
   return { ok: true, record };
 }
