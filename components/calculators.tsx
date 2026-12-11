@@ -56,6 +56,8 @@ export function SalaryCalc() {
         </p>
       </Panel>
 
+      <BracketsTable gross={gross} />
+
       <Assumptions items={[
         "מדרגות מס 2026 (כולל ריווח מדרגות 20% ו-31% בחוק ההסדרים): 10% עד ₪7,010 · 14% עד ₪10,060 · 20% עד ₪19,000 · 31% עד ₪25,100 · 35% עד ₪46,690 · 47% מעליו, ומס יסף 3% מעל ₪60,130.",
         "נקודת זיכוי ₪242 לחודש. ביטוח לאומי ובריאות לשכיר: 4.27% עד ₪7,703 ו-12.17% עד התקרה ₪51,910 (לפי אתר הביטוח הלאומי).",
@@ -230,5 +232,52 @@ function Assumptions({ items }: { items: string[] }) {
       <summary className="cursor-pointer text-[13.5px] font-black text-navy">איך מחושב?</summary>
       <ul className="mt-2 list-disc space-y-1 pr-4">{items.map((t) => <li key={t}>{t}</li>)}</ul>
     </details>
+  );
+}
+
+/** טבלת מדרגות מס 2026 — כמה מהשכר נופל בכל מדרגה וכמה מס עליו; המדרגה השולית מודגשת */
+function BracketsTable({ gross }: { gross: number }) {
+  let prev = 0;
+  const rows = TAX_2026.brackets.map((b) => {
+    const from = prev, inB = Math.max(0, Math.min(gross, b.upTo) - from);
+    prev = b.upTo;
+    return { from, to: b.upTo, rate: b.rate, inB, tax: inB * b.rate, current: gross > from && gross <= b.upTo };
+  });
+  const sur = Math.max(0, gross - TAX_2026.surtaxFrom);
+  const total = rows.reduce((s, r) => s + r.tax, 0) + sur * TAX_2026.surtaxRate;
+  const range = (from: number, to: number) => (to === Infinity ? `מעל ${nis(from)}` : from === 0 ? `עד ${nis(to)}` : `${nis(from + 1)} – ${nis(to)}`);
+  return (
+    <Panel>
+      <h2 className="text-[16px] font-black text-navy">מדרגות מס הכנסה 2026</h2>
+      <p className="mb-2 mt-0.5 text-[12.5px] text-muted">לחודש · כל מדרגה ממוסה רק על החלק של השכר שנמצא בתוכה</p>
+      <div className="overflow-hidden rounded-2xl border border-line">
+        <table className="w-full text-[13px]">
+          <thead className="bg-royal/[0.05] text-[12px] text-muted">
+            <tr><th className="p-2 text-right font-bold">הכנסה חודשית</th><th className="p-2 text-center font-bold">שיעור</th><th className="p-2 text-left font-bold">המס שלך</th></tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.rate} className={`border-t border-line ${r.current ? "bg-gold-soft/70" : r.inB ? "" : "text-muted/70"}`}>
+                <td className="p-2">
+                  <span className="tabular block font-bold">{range(r.from, r.to)}</span>
+                  {r.current && <span className="block text-[11px] font-black text-[#9a6b00]">◀ המדרגה השולית שלך</span>}
+                </td>
+                <td className="p-2 text-center"><span className={`tabular inline-block min-w-[46px] rounded-full px-2 py-0.5 text-[12.5px] font-black ${r.inB ? "bg-royal text-white" : "bg-royal/[0.07] text-muted"}`}>{Math.round(r.rate * 100)}%</span></td>
+                <td className="tabular p-2 text-left font-bold" dir="ltr">{r.inB ? nis(r.tax) : "—"}</td>
+              </tr>
+            ))}
+            <tr className={`border-t border-line ${sur ? "" : "text-muted/70"}`}>
+              <td className="p-2"><span className="tabular block font-bold">מס יסף · מעל {nis(TAX_2026.surtaxFrom)}</span></td>
+              <td className="p-2 text-center"><span className={`tabular inline-block min-w-[46px] rounded-full px-2 py-0.5 text-[12.5px] font-black ${sur ? "bg-royal text-white" : "bg-royal/[0.07] text-muted"}`} dir="ltr">+3%</span></td>
+              <td className="tabular p-2 text-left font-bold" dir="ltr">{sur ? nis(sur * TAX_2026.surtaxRate) : "—"}</td>
+            </tr>
+            <tr className="border-t-2 border-royal/20 bg-royal/[0.04]">
+              <td className="p-2 font-black text-navy" colSpan={2}>סך המס לפני נקודות זיכוי</td>
+              <td className="tabular p-2 text-left font-black text-navy" dir="ltr">{nis(total)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </Panel>
   );
 }
