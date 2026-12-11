@@ -35,15 +35,17 @@ const SHIELD_SHAPE = [
 ];
 
 export type AlienKind = 0 | 1 | 2; // 0 — למעלה (30), 1 — באמצע (20), 2 — למטה (10)
-export type Alien = { r: number; c: number; kind: AlienKind; alive: boolean };
+export type Alien = { r: number; c: number; kind: AlienKind; alive: boolean; hp: number };
 export type Shot = { x: number; y: number };
 export type Bomb = { x: number; y: number; wiggle: number };
 export type Ufo = { x: number; dir: 1 | -1; value: number } | null;
 export type Blast = { x: number; y: number; until: number; text?: string };
-export type Event = "shoot" | "hit" | "ufo-hit" | "player-hit" | "step" | "level" | "ufo" | "extra-life" | "over";
+export type Event = "shoot" | "hit" | "armor" | "ufo-hit" | "player-hit" | "step" | "level" | "ufo" | "extra-life" | "over";
 
 export type Game = {
   level: number;
+  theme: number; // אינדקס ב-THEMES — מתחלף כל שני שלבים
+  total: number; // כמה חייזרים היו בתחילת השלב
   score: number;
   lives: number;
   t: number;
@@ -67,10 +69,23 @@ export type Game = {
   fireHeld: boolean;
 };
 
+/**
+ * כל שני שלבים — מבנה וחוקים קצת אחרים, כדי שיהיה עניין ואתגר:
+ * 1–2 קלאסי · 3–4 "חץ" (השורה העליונה משוריינת — צריך שתי פגיעות) ·
+ * 5–6 "גל" (המערך מתנדנד בגל והפצצות מהירות יותר) · 7–8 "יהלום" (שורה משוריינת באמצע וספינות אם תכופות). ואז חוזר חלילה.
+ */
+export const THEMES = [
+  { name: "קלאסי", mask: ["########", "########", "########", "########", "########"], armorRow: -1, wave: false, bombSpeed: 1, ufoEvery: 18 },
+  { name: "מבנה חץ", mask: ["##....##", "###..###", "########", ".######.", "..####.."], armorRow: 0, wave: false, bombSpeed: 1.1, ufoEvery: 16 },
+  { name: "גל", mask: ["########", "########", "########", "########", "########"], armorRow: -1, wave: true, bombSpeed: 1.25, ufoEvery: 16 },
+  { name: "יהלום", mask: ["...##...", "..####..", ".######.", "########", ".######."], armorRow: 2, wave: false, bombSpeed: 1.15, ufoEvery: 9 },
+];
+export const themeOf = (level: number) => Math.floor((level - 1) / 2) % THEMES.length;
+
 export const shieldX = (i: number) => Math.round(((i + 1) * W) / 5 - (SHIELD_COLS * SHIELD_CELL) / 2);
 export const alienPoints = (k: AlienKind) => [30, 20, 10][k];
 export const alienX = (g: Game, a: Alien) => 16 + g.fx + a.c * CELL_W;
-export const alienY = (g: Game, a: Alien) => 34 + g.fy + a.r * CELL_H;
+export const alienY = (g: Game, a: Alien) => 34 + g.fy + a.r * CELL_H + (THEMES[g.theme ?? 0].wave ? Math.round(Math.sin(g.t * 3 + a.c * 0.9) * 3) : 0);
 
 export function newGame(): Game {
   const g = { level: 1, score: 0, lives: 3, extraGiven: false } as Game;
@@ -79,8 +94,11 @@ export function newGame(): Game {
 }
 
 export function setupLevel(g: Game) {
+  g.theme = themeOf(g.level);
+  const th = THEMES[g.theme];
   g.aliens = [];
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) g.aliens.push({ r, c, kind: (r === 0 ? 0 : r < 3 ? 1 : 2) as AlienKind, alive: true });
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) g.aliens.push({ r, c, kind: (r === 0 ? 0 : r < 3 ? 1 : 2) as AlienKind, alive: th.mask[r][c] === "#", hp: r === th.armorRow ? 2 : 1 });
+  g.total = aliveCount(g);
   g.fx = 0;
   g.fy = Math.min(5, g.level - 1) * 6; // כל שלב מתחיל קצת נמוך יותר (עד גבול)
   g.dir = 1;
@@ -108,7 +126,7 @@ export const aliveCount = (g: Game) => g.aliens.reduce((n, a) => n + (a.alive ? 
 
 /** מרווח בין צעדי המערך: מתקצר ככל שנשארים פחות חייזרים ובשלבים מתקדמים */
 export function stepInterval(g: Game) {
-  const left = aliveCount(g) / (ROWS * COLS);
+  const left = aliveCount(g) / (g.total || ROWS * COLS);
   return Math.max(0.05, (0.08 + 0.62 * left) * Math.max(0.6, 1 - (g.level - 1) * 0.07));
 }
 
@@ -195,8 +213,10 @@ export function step(g: Game, dt: number, rnd: () => number = Math.random): Even
         if (!a.alive) continue;
         const ax = alienX(g, a), ay = alienY(g, a);
         if (s.x >= ax - 1 && s.x <= ax + ALIEN_W + 1 && s.y >= ay && s.y <= ay + ALIEN_H) {
-          a.alive = false; g.shot = null;
-          g.score += alienPoints(a.kind);
+          g.shot = null;
+          if ((a.hp ?? 1) > 1) { a.hp--; ev.push("armor"); break; } // שריון: הפגיעה הראשונה רק מורידה אותו
+          a.alive = false;
+          g.score += alienPoints(a.kind) * (a.r === THEMES[g.theme ?? 0].armorRow ? 2 : 1);
           g.blasts.push({ x: ax + ALIEN_W / 2, y: ay + ALIEN_H / 2, until: g.t + 0.25 });
           ev.push("hit");
           break;
@@ -225,7 +245,7 @@ export function step(g: Game, dt: number, rnd: () => number = Math.random): Even
     if (pick) g.bombs.push({ x: alienX(g, pick) + ALIEN_W / 2, y: alienY(g, pick) + ALIEN_H, wiggle: rnd() * 6 });
   }
   for (const b of g.bombs) {
-    b.y += BOMB_SPEED * dt;
+    b.y += BOMB_SPEED * THEMES[g.theme ?? 0].bombSpeed * dt;
     if (hitShield(g, b.x, b.y + 3, true, rnd)) b.y = H + 10;
     else if (b.y + 3 >= PLAYER_Y - 3 && b.y <= PLAYER_Y + 5 && Math.abs(b.x - p.x) <= PLAYER_W / 2) {
       b.y = H + 10;
@@ -238,7 +258,7 @@ export function step(g: Game, dt: number, rnd: () => number = Math.random): Even
 
   // חללית בונוס
   g.ufoClock += dt;
-  if (!g.ufo && g.ufoClock > 18 && aliveCount(g) > 6) {
+  if (!g.ufo && g.ufoClock > THEMES[g.theme ?? 0].ufoEvery && aliveCount(g) > 6) {
     g.ufoClock = 0;
     const dir = rnd() < 0.5 ? 1 : -1;
     g.ufo = { x: dir > 0 ? -12 : W + 12, dir, value: [50, 100, 150, 300][Math.floor(rnd() * 4)] };

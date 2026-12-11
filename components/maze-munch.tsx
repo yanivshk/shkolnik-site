@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { COLS, MAZE, ROWS, deserializeGame, newGame, serializeGame, setWant, step, type Dir, type Event, type Game } from "@/lib/maze-game";
+import { COLS, MAZE_NAMES, ROWS, deserializeGame, mazeOf, newGame, serializeGame, setWant, step, type Dir, type Event, type Game } from "@/lib/maze-game";
 
 /**
  * "מבוך הזלילה" — מסך המשחק: ציור ב-canvas, דמויות מקוריות (רובוט "זוללון" ורודפים-כוכבים),
@@ -12,7 +12,7 @@ const T = 20; // גודל משבצת בפיקסלים לוגיים
 const W = COLS * T, H = ROWS * T;
 const HI_KEY = "maze-munch-hi";
 const SAVE_KEY = "maze-munch-save";
-const TOTAL_DOTS = MAZE.join("").split("").filter((ch) => ch === "." || ch === "o").length;
+const totalDots = (m: string[]) => m.join("").split("").filter((ch) => ch === "." || ch === "o").length;
 
 /* ---------------- צלילי ארקייד מקוריים (Web Audio) ----------------
  * כל הצלילים מסונתזים כאן — קסילופון, בועות, משרוקיות ו"בוינג" — צלילים שמחים, ילדותיים ונעימים.
@@ -173,21 +173,21 @@ class Sound {
 
 /* ---------------- ציור ---------------- */
 
-const isWallAt = (r: number, c: number) => r >= 0 && r < ROWS && c >= 0 && c < COLS && MAZE[r][c] === "#";
+const isWallAt = (m: string[], r: number, c: number) => r >= 0 && r < ROWS && c >= 0 && c < COLS && m[r][c] === "#";
 
 /** קירות: קו מעוגל כפול (זוהר) לאורך גבולות הקירות */
-function drawMaze(ctx: CanvasRenderingContext2D) {
+function drawMaze(ctx: CanvasRenderingContext2D, m: string[]) {
   ctx.save();
   ctx.lineCap = "round"; ctx.lineJoin = "round";
   const pass = (w: number, color: string, blur: number) => {
     ctx.strokeStyle = color; ctx.lineWidth = w; ctx.shadowColor = "#4f7fd6"; ctx.shadowBlur = blur;
     ctx.beginPath();
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
-      if (!isWallAt(r, c)) continue;
+      if (!isWallAt(m, r, c)) continue;
       const x = c * T + T / 2, y = r * T + T / 2;
       ctx.moveTo(x, y); ctx.lineTo(x + 0.01, y);
-      if (isWallAt(r, c + 1)) { ctx.moveTo(x, y); ctx.lineTo(x + T, y); }
-      if (isWallAt(r + 1, c)) { ctx.moveTo(x, y); ctx.lineTo(x, y + T); }
+      if (isWallAt(m, r, c + 1)) { ctx.moveTo(x, y); ctx.lineTo(x + T, y); }
+      if (isWallAt(m, r + 1, c)) { ctx.moveTo(x, y); ctx.lineTo(x, y + T); }
     }
     ctx.stroke();
   };
@@ -258,7 +258,7 @@ function drawChaser(ctx: CanvasRenderingContext2D, g: Game, i: number, now: numb
 function render(ctx: CanvasRenderingContext2D, g: Game, now: number) {
   ctx.setTransform(2, 0, 0, 2, 0, 0); // הקנבס ברזולוציה כפולה — חד במסכי רטינה
   ctx.fillStyle = "#0b1a3f"; ctx.fillRect(0, 0, W, H);
-  drawMaze(ctx);
+  drawMaze(ctx, mazeOf(g));
   // נקודות ואבני כוח
   ctx.fillStyle = "#ffe9a3";
   for (const k of g.pellets) { const [r, c] = k.split(",").map(Number); ctx.fillRect(c * T + T / 2 - 1.6, r * T + T / 2 - 1.6, 3.2, 3.2); }
@@ -285,7 +285,7 @@ function render(ctx: CanvasRenderingContext2D, g: Game, now: number) {
   for (const p of g.popups) ctx.fillText(p.text, p.x * T, p.y * T - 4);
   // הודעות
   ctx.textAlign = "center";
-  if (g.state === "ready") { ctx.fillStyle = "#ffd23f"; ctx.font = "900 20px Heebo, sans-serif"; ctx.fillText(g.level > 1 ? `שלב ${g.level}` : "מוכנים!", W / 2, 11 * T + 15); }
+  if (g.state === "ready") { ctx.fillStyle = "#ffd23f"; ctx.font = "900 20px Heebo, sans-serif"; ctx.fillText(g.level === 1 ? "מוכנים!" : g.level % 2 === 1 ? `מבוך חדש: ${MAZE_NAMES[g.maze]}!` : `שלב ${g.level}`, W / 2, 11 * T + 15); }
   if (g.state === "cleared" && Math.floor(now * 4) % 2 === 0) { ctx.fillStyle = "#ffd23f"; ctx.font = "900 20px Heebo, sans-serif"; ctx.fillText("כל הכבוד!", W / 2, 11 * T + 15); }
 }
 
@@ -358,7 +358,7 @@ export function MazeMunch() {
         const total = g.pellets.size + g.powers.size;
         sound.current?.setLoop(
           g.state !== "play" ? "none" : g.chasers.some((ch) => ch.mode === "eyes") ? "eyes" : g.fright > 0 ? "fright" : "siren",
-          1 - total / TOTAL_DOTS,
+          1 - total / totalDots(mazeOf(g)),
         );
       } else sound.current?.setLoop("none");
       render(ctx, g, now / 1000);
