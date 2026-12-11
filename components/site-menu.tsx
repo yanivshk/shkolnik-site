@@ -81,8 +81,8 @@ const GROUPS: { title: string; tint: string; items: { href: string; tint?: strin
   { title: "ספורט", tint: "sport", items: [{ href: "/sports-tables" }] },
   { title: "כסף וחיסכון", tint: "money", items: [{ href: "/funds" }, { href: "/kupot-gemel" }, { href: "/pension" }, { href: "/shopping", tint: "shop" }] },
   { title: "מחשבונים", tint: "calc", items: [{ href: "/salary-calculator" }, { href: "/savings-calculator" }, { href: "/loan-calculator" }] },
-  { title: "כלים", tint: "tools", items: [{ href: "/ai-tools" }, { href: "/support-tools" }] },
   { title: "משחקים", tint: "games", items: [{ href: "/maze-munch" }, { href: "/space-invasion" }] },
+  { title: "כלים", tint: "tools", items: [{ href: "/ai-tools" }, { href: "/support-tools" }] },
   { title: "משפחת שקולניק", tint: "family", items: [{ href: "/articles" }, { href: "/yaniv-shkolnik" }, { href: "/tomer-shkolnik" }, { href: "/guy-shkolnik" }, { href: "/noa-shkolnik" }] },
 ];
 
