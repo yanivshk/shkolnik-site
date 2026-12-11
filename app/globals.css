@@ -325,3 +325,12 @@ html.hide-native-scroll::-webkit-scrollbar, html.hide-native-scroll body::-webki
 /* משחקים: בזמן משחק — החצי התחתון של המסך הוא משטח שליטה בלבד */
 .game-surface { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 html.game-touch, html.game-touch body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
+
+/* מחשבונים: סליידר גדול ונוח לאגודל. בעברית המינימום מימין — המילוי מימין עד הידית */
+.calc-range { -webkit-appearance: none; appearance: none; height: 40px; background: transparent; outline: none; touch-action: pan-y; cursor: pointer; }
+.calc-range::-webkit-slider-runnable-track { height: 10px; border-radius: 9999px; background: linear-gradient(to left, #1d4aa8 0 var(--p), rgb(29 74 168 / 0.12) var(--p) 100%); }
+.calc-range::-moz-range-track { height: 10px; border-radius: 9999px; background: linear-gradient(to left, #1d4aa8 0 var(--p), rgb(29 74 168 / 0.12) var(--p) 100%); }
+.calc-range::-webkit-slider-thumb { -webkit-appearance: none; width: 34px; height: 34px; margin-top: -12px; border-radius: 9999px; background: #fff; border: 4px solid #1d4aa8; box-shadow: 0 4px 14px -2px rgb(19 48 110 / 0.5), inset 0 0 0 5px #ffd23f; transition: transform .12s; }
+.calc-range:active::-webkit-slider-thumb { transform: scale(1.12); }
+.calc-range::-moz-range-thumb { width: 28px; height: 28px; border-radius: 9999px; background: #ffd23f; border: 4px solid #1d4aa8; box-shadow: 0 4px 14px -2px rgb(19 48 110 / 0.5); }
+.calc-range:focus-visible::-webkit-slider-thumb { outline: 3px solid #4f7fd6; outline-offset: 2px; }

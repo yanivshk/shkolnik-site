@@ -1,0 +1,63 @@
+/** בדיקות למחשבונים: ברוטו-נטו 2026, חיסכון והלוואה */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { bracketTax, grossToNet, loan, marginalRate, savings } from "../lib/calculators.ts";
+
+const near = (a: number, b: number, eps = 0.02) => assert.ok(Math.abs(a - b) <= eps, `${a} ≠ ${b}`);
+
+test("מס לפי מדרגות 2026", () => {
+  near(bracketTax(7010), 701);
+  near(bracketTax(10060), 701 + 3050 * 0.14);
+  near(bracketTax(19000), 701 + 427 + 8940 * 0.2);
+  near(bracketTax(25100), 701 + 427 + 1788 + 6100 * 0.31);
+  near(bracketTax(70000), 701 + 427 + 1788 + 1891 + 21590 * 0.35 + 23310 * 0.47 + 9870 * 0.03);
+  assert.equal(marginalRate(18000), 0.2);
+  assert.equal(marginalRate(22000), 0.31);
+  assert.equal(marginalRate(70000), 0.5);
+});
+
+test("ברוטו 10,000, גבר (2.25 נקודות), פנסיה 6%", () => {
+  const r = grossToNet({ gross: 10000, creditPoints: 2.25, pensionPct: 0.06, studyFundPct: 0 });
+  // מס: 701 + 2990×14% = 1,119.60 − 544.50 נקודות − 210 זיכוי פנסיה = 365.10
+  near(r.incomeTax, 365.1);
+  near(r.nationalInsurance, 7703 * 0.0104 + 2297 * 0.07);
+  near(r.health, 7703 * 0.0323 + 2297 * 0.0517);
+  near(r.pension, 600);
+  near(r.net, 10000 - 365.1 - 608.46 - 600, 0.05);
+});
+
+test("שכר נמוך: אין מס שלילי; תקרת ביטוח לאומי", () => {
+  const low = grossToNet({ gross: 5000, creditPoints: 2.75, pensionPct: 0.06, studyFundPct: 0 });
+  assert.equal(low.incomeTax, 0);
+  const high = grossToNet({ gross: 80000, creditPoints: 2.25, pensionPct: 0, studyFundPct: 0 });
+  near(high.nationalInsurance, 7703 * 0.0104 + (51910 - 7703) * 0.07);
+  // זיכוי פנסיה מוגבל ל-35% × 7% × 9,700
+  const p = grossToNet({ gross: 30000, creditPoints: 2.25, pensionPct: 0.06, studyFundPct: 0.025 });
+  near(p.pensionCredit, 0.35 * 0.07 * 9700);
+  near(p.studyFund, 750);
+});
+
+test("חיסכון: בלי תשואה = סכום ההפקדות; עם תשואה גדל", () => {
+  const flat = savings({ initial: 1000, monthly: 500, years: 10, annualReturn: 0, annualFee: 0, yearlyIncrease: 0 });
+  near(flat.final, 1000 + 500 * 120);
+  assert.equal(flat.rows.length, 10);
+  const grow = savings({ initial: 10000, monthly: 0, years: 10, annualReturn: 0.05, annualFee: 0, yearlyIncrease: 0 });
+  near(grow.final, 10000 * 1.05 ** 10, 0.5);
+  const fee = savings({ initial: 10000, monthly: 0, years: 10, annualReturn: 0.05, annualFee: 0.01, yearlyIncrease: 0 });
+  assert.ok(fee.final < grow.final);
+});
+
+test("הלוואה: שפיצר וקרן שווה", () => {
+  const s = loan({ amount: 100000, months: 60, annualRate: 0.06, method: "spitzer" });
+  near(s.firstPayment, 1933.28, 0.05); // נוסחת שפיצר הסטנדרטית
+  near(s.firstPayment, s.lastPayment, 0.05);
+  near(s.totalPaid, s.firstPayment * 60, 1);
+  assert.equal(s.rows.length, 5);
+  near(s.rows[4].balance, 0, 0.5);
+  const e = loan({ amount: 120000, months: 120, annualRate: 0.06, method: "equal" });
+  near(e.firstPayment, 1000 + 600);
+  assert.ok(e.lastPayment < e.firstPayment);
+  assert.ok(e.totalInterest < loan({ amount: 120000, months: 120, annualRate: 0.06, method: "spitzer" }).totalInterest);
+  const zero = loan({ amount: 12000, months: 12, annualRate: 0, method: "spitzer" });
+  near(zero.firstPayment, 1000);
+});

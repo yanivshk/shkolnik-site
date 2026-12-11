@@ -15,6 +15,9 @@ export const MENU = [
   { href: "/kupot-gemel", label: "קופות גמל" },
   { href: "/pension", label: "פנסיה - ביטוח מנהלים" },
   { href: "/shopping", label: "קניות" },
+  { href: "/salary-calculator", label: "מחשבון ברוטו נטו" },
+  { href: "/savings-calculator", label: "מחשבון חיסכון" },
+  { href: "/loan-calculator", label: "מחשבון הלוואה" },
   { href: "/maze-munch", label: "Paci" },
   { href: "/space-invasion", label: "פלישת חלל" },
   { href: "/ai-tools", label: "כלי AI" },
@@ -42,6 +45,9 @@ const ICON: Record<string, string> = {
   "/articles": "M5 4h14v16H5zM8 8h8M8 12h8M8 16h5",
   "/maze-munch": "M6 11h4M8 9v4M15 12h.01M18 10h.01M17.3 5H6.7A4 4 0 0 0 2.8 8.5L2 15a3 3 0 0 0 5.4 2L9 15h6l1.6 2a3 3 0 0 0 5.4-2l-.8-6.5A4 4 0 0 0 17.3 5z",
   "/space-invasion": "M12 3l2 4h-4l2-4zM9 7h6v4H9zM6 11h12l2 4H4l2-4zM8 15v3M16 15v3M12 15v5",
+  "/salary-calculator": "M5 3h14v18H5zM8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M8 18h6",
+  "/savings-calculator": "M12 3v2M7 8.5C7 6.6 9.2 5 12 5s5 1.6 5 3.5M5 12a7 5 0 0 0 14 0 7 5 0 0 0-14 0zM5 12v4c0 2.8 3.1 5 7 5s7-2.2 7-5v-4",
+  "/loan-calculator": "M3 21h18M4 10h16M12 3l8 5H4zM6 10v8M10 10v8M14 10v8M18 10v8",
 };
 const PERSON = "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6";
 
@@ -56,12 +62,13 @@ const TINT: Record<string, Tint> = {
   tools: { bg: "#ebebfb", ink: "#5656c8", glow: "rgba(86,86,200,.30)" },
   family: { bg: "#f6e9ef", ink: "#a2466c", glow: "rgba(162,70,108,.28)" },
   games: { bg: "#fdeee0", ink: "#c2620c", glow: "rgba(194,98,12,.30)" },
+  calc: { bg: "#e3f4f6", ink: "#1f7a8c", glow: "rgba(31,122,140,.30)" },
 };
 
 const HINT: Record<string, string> = {
   "/rain": "מכ״ם ותחזית", "/sea": "גלים ורוח", "/hebrew-calendar": "חגים ופרשה", "/sports-tables": "ליגות ותוצאות",
   "/funds": "תשואות", "/kupot-gemel": "כל הסוגים", "/pension": "דירוג", "/shopping": "איפה הכי זול",
-  "/ai-tools": "כלים חינמיים", "/maze-munch": "משחק מבוך", "/space-invasion": "משחק יריות", "https://calendar.2net.co.il/": "באתר 2net", "/support-tools": "השתלטות מרחוק", "/articles": "פרופילים וכתבות",
+  "/ai-tools": "כלים חינמיים", "/maze-munch": "משחק מבוך", "/salary-calculator": "מדרגות 2026", "/savings-calculator": "ריבית דריבית", "/loan-calculator": "שפיצר וקרן שווה", "/space-invasion": "משחק יריות", "https://calendar.2net.co.il/": "באתר 2net", "/support-tools": "השתלטות מרחוק", "/articles": "פרופילים וכתבות",
 };
 
 const label = (href: string) => MENU.find((m) => m.href === href)?.label ?? href;
@@ -70,6 +77,7 @@ const GROUPS: { title: string; tint: string; items: { href: string; tint?: strin
   { title: "מזג אוויר ולוח שנה", tint: "weather", items: [{ href: "/rain" }, { href: "/sea" }, { href: "https://calendar.2net.co.il/", tint: "cal", name: "לוח שנה עברי", external: true }] },
   { title: "ספורט", tint: "sport", items: [{ href: "/sports-tables" }] },
   { title: "כסף וחיסכון", tint: "money", items: [{ href: "/funds" }, { href: "/kupot-gemel" }, { href: "/pension" }, { href: "/shopping", tint: "shop" }] },
+  { title: "מחשבונים", tint: "calc", items: [{ href: "/salary-calculator" }, { href: "/savings-calculator" }, { href: "/loan-calculator" }] },
   { title: "כלים", tint: "tools", items: [{ href: "/ai-tools" }, { href: "/support-tools" }] },
   { title: "משחקים", tint: "games", items: [{ href: "/maze-munch" }, { href: "/space-invasion" }] },
   { title: "משפחת שקולניק", tint: "family", items: [{ href: "/articles" }, { href: "/yaniv-shkolnik" }, { href: "/tomer-shkolnik" }, { href: "/guy-shkolnik" }, { href: "/noa-shkolnik" }] },
