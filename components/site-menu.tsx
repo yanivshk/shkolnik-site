@@ -71,6 +71,9 @@ const HINT: Record<string, string> = {
   "/ai-tools": "כלים חינמיים", "/maze-munch": "משחק מבוך", "/salary-calculator": "מדרגות 2026", "/savings-calculator": "ריבית דריבית", "/loan-calculator": "שפיצר וקרן שווה", "/space-invasion": "משחק יריות", "https://calendar.2net.co.il/": "באתר 2net", "/support-tools": "השתלטות מרחוק", "/articles": "פרופילים וכתבות",
 };
 
+/** השהיות כניסה לקבוצות (לא אחידות — מתקצרות, כמו בתנועה טבעית); סך הכול פחות מ-200ms */
+const STAGGER = [0, 40, 75, 105, 130, 150, 165, 178, 188];
+
 const label = (href: string) => MENU.find((m) => m.href === href)?.label ?? href;
 /** אריח לקישור חיצוני: name — שם האריח (אינו דף באתר, ולכן אינו ב-MENU) */
 const GROUPS: { title: string; tint: string; items: { href: string; tint?: string; name?: string; external?: boolean }[] }[] = [
@@ -90,6 +93,21 @@ function Ico({ d, className }: { d: string; className: string }) {
 /** כפתור תפריט (☰) שפותח מסך אריחים מלא: כל הדפים לפי נושא, הדף הנוכחי מסומן. יציאה: "לעמוד הבית", כפתור הבית, Escape או מעבר לדף */
 export function SiteMenu({ large = false }: { /** כפתור גדול ובולט יותר (עמוד הבית) */ large?: boolean } = {}) {
   const [open, setOpen] = useState(false);
+  // shown: מצב הכניסה/יציאה של האנימציה (התפריט נשאר מורכב בזמן היציאה)
+  const [shown, setShown] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const openMenu = () => {
+    // פתיחה מחדש באמצע יציאה: מבטלים את ההסרה וממשיכים מהמצב הנוכחי (מעבר CSS מתהפך באמצע)
+    if (closeTimer.current) { clearTimeout(closeTimer.current); closeTimer.current = null; }
+    if (open) setShown(true); else setOpen(true);
+  };
+  const closeMenu = useCallback(() => { setShown(false); closeTimer.current = setTimeout(() => setOpen(false), 200); }, []);
+  useEffect(() => {
+    if (!open) return;
+    // פריים אחד במצב "סגור" ואז מעבר למצב "פתוח" — כך הכניסה מונפשת
+    const id = requestAnimationFrame(() => requestAnimationFrame(() => setShown(true)));
+    return () => cancelAnimationFrame(id);
+  }, [open]);
   const [path, setPath] = useState("");
   // מחוון גלילה: כמה מהתפריט נגלל (0–1), והאם יש בכלל מה לגלול
   const scroller = useRef<HTMLDivElement>(null);
@@ -119,30 +137,30 @@ export function SiteMenu({ large = false }: { /** כפתור גדול ובולט
   useEffect(() => {
     if (!open) return;
     setPath(location.pathname.replace(/\/$/, "") || "/");
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeMenu();
     document.addEventListener("keydown", onKey);
     const root = document.documentElement, prev = root.style.overflow;
     root.style.overflow = "hidden";
     return () => { document.removeEventListener("keydown", onKey); root.style.overflow = prev; };
-  }, [open]);
+  }, [open, closeMenu]);
 
   return (
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={openMenu}
         aria-label="פתיחת תפריט"
         aria-expanded={open}
-        className={`grid place-items-center rounded-xl border bg-white/70 text-royal ${large ? "h-11 w-11 border-royal/20 shadow-[0_6px_16px_-8px_rgba(19,48,110,.55)]" : "h-9 w-9 border-line"}`}
+        className={`menu-btn grid place-items-center rounded-xl border bg-white/70 text-royal ${large ? "h-11 w-11 border-royal/20 shadow-[0_6px_16px_-8px_rgba(19,48,110,.55)]" : "h-9 w-9 border-line"}`}
       >
         <svg viewBox="0 0 24 24" className={large ? "h-6 w-6" : "h-5 w-5"} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 7h16M4 12h16M4 17h16" /></svg>
       </button>
 
       {open && createPortal(
-        <div ref={scroller} onScroll={measure} className="tiles-root fixed inset-0 z-[80] overflow-y-auto overscroll-contain text-ink" role="dialog" aria-modal="true" aria-label="כל הדפים" dir="rtl">
+        <div ref={scroller} onScroll={measure} data-state={shown ? "open" : "closed"} className="tiles-root fixed inset-0 z-[80] overflow-y-auto overscroll-contain text-ink" role="dialog" aria-modal="true" aria-label="כל הדפים" dir="rtl">
           <div className="tiles-aura" aria-hidden />
           <nav className="relative mx-auto max-w-xl px-4 pb-28" style={{ paddingTop: "calc(16px + env(safe-area-inset-top, 0px))" }}>
-            <div className="mb-4 flex items-center justify-between gap-2">
+            <div className="menu-group mb-4 flex items-center justify-between gap-2" style={{ ["--d" as string]: "0ms" }}>
               <a href="/" className="flex items-center gap-2 text-[15px] font-bold text-royal">
                 <Ico d="M5 12h14M13 6l6 6-6 6" className="h-4 w-4" />
                 לעמוד הבית
@@ -157,10 +175,10 @@ export function SiteMenu({ large = false }: { /** כפתור גדול ובולט
               </span>
             </div>
 
-            {GROUPS.map((g) => {
+            {GROUPS.map((g, gi) => {
               const gt = TINT[g.tint];
               return (
-                <section key={g.title} className="mb-5" aria-label={g.title}>
+                <section key={g.title} className="menu-group mb-5" aria-label={g.title} style={{ ["--d" as string]: `${STAGGER[Math.min(gi + 1, STAGGER.length - 1)]}ms` }}>
                   <h2 className={`mb-3 flex items-center gap-2 px-1 font-black ${g.tint === "family" ? "text-[17px]" : "text-[26px] leading-tight"}`} style={{ color: gt.ink }}>
                     {g.title}
                     <span className="h-px flex-1" style={{ background: `linear-gradient(90deg, transparent, ${gt.glow})` }} />
@@ -175,7 +193,7 @@ export function SiteMenu({ large = false }: { /** כפתור גדול ובולט
                           key={it.href}
                           href={it.href}
                           // קישור חיצוני נפתח בלשונית חדשה — התפריט נשאר פתוח, כך שבחזרה לאתר רואים אותו
-                          onClick={() => { if (!it.external) setOpen(false); }}
+                          onClick={() => { if (!it.external) { setShown(false); setOpen(false); } }}
                           {...(it.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
                           aria-current={cur ? "page" : undefined}
                           className={`tile tile-light tile-raised relative flex min-h-[140px] flex-col justify-between overflow-hidden rounded-[22px] p-3 ${cur ? "tile-cur" : ""}`}
