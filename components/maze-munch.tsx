@@ -401,6 +401,7 @@ export function MazeMunch() {
   useEffect(() => {
     const map: Record<string, Dir> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right", W: "up", S: "down", A: "left", D: "right" };
     const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]")) return; // הקלדה בשדה (למשל שם לשיא) — לא משפיעה על המשחק
       if (map[e.key]) { e.preventDefault(); turn(map[e.key]); }
       else if (e.key === " " || e.key === "Enter") { e.preventDefault(); if (phaseRef.current === "intro" || phaseRef.current === "over") start(); else togglePause(); }
       else if (e.key === "p" || e.key === "P" || e.key === "Escape") togglePause();
