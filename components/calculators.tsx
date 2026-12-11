@@ -15,8 +15,9 @@ export function SalaryCalc() {
   const [extra, setExtra] = useState(0);
   const [pension, setPension] = useState(true);
   const [study, setStudy] = useState(true);
+  const [sev, setSev] = useState<"6" | "8.33">("6");
   const points = (sex === "m" ? 2.25 : 2.75) + extra;
-  const r = useMemo(() => grossToNet({ gross, creditPoints: points, pensionPct: pension ? 0.06 : 0, studyFundPct: study ? 0.025 : 0 }), [gross, points, pension, study]);
+  const r = useMemo(() => grossToNet({ gross, creditPoints: points, pensionPct: pension ? 0.06 : 0, studyFundPct: study ? 0.025 : 0, severancePct: sev === "6" ? 0.06 : 0.0833 }), [gross, points, pension, study, sev]);
   const parts = [
     { key: "net", label: "נטו לחשבון", value: r.net, color: C.net },
     { key: "tax", label: "מס הכנסה", value: r.incomeTax, color: C.tax },
@@ -45,6 +46,8 @@ export function SalaryCalc() {
       <Panel>
         <h2 className="mb-1 text-[16px] font-black text-navy">פירוט התלוש</h2>
         <Row label="שכר ברוטו" value={nis(gross)} />
+        {r.studyBenefit > 0 && <Row label="שווי קרן השתלמות" value={`+${nis(r.studyBenefit)}`} note={`הפקדת המעסיק על השכר שמעל ₪${TAX_2026.studyCap.toLocaleString("he-IL")} — נזקפת להכנסה לצורך מס וביטוח לאומי, לא כסף בפועל`} />}
+        {r.pensionBenefit > 0 && <Row label="שווי הפרשות לפנסיה" value={`+${nis(r.pensionBenefit)}`} note="הפרשות המעסיק מעל תקרת הפטור — נזקפות להכנסה לצורך מס, לא כסף בפועל" />}
         <Row color={C.tax} label="מס הכנסה" value={`−${nis(r.incomeTax)}`} note={`מס לפי מדרגות ${nis(r.taxBeforeCredits)} − נקודות זיכוי ${nis(r.pointsCredit)}${r.pensionCredit ? ` − זיכוי פנסיה ${nis(r.pensionCredit)}` : ""}`} />
         <Row color={C.ni} label="ביטוח לאומי" value={`−${nis(r.nationalInsurance)}`} />
         <Row color={C.ni} label="מס בריאות" value={`−${nis(r.health)}`} />
@@ -56,12 +59,33 @@ export function SalaryCalc() {
         </p>
       </Panel>
 
-      <BracketsTable gross={gross} />
+      <Panel>
+        <h2 className="text-[16px] font-black text-navy">הפרשות המעסיק</h2>
+        <p className="mb-1 mt-0.5 text-[12.5px] text-muted">משולמות מעבר לברוטו — לא יורדות מהשכר שלך</p>
+        {pension && <Row color={C.pension} label="פנסיה — תגמולי מעסיק" note="6.5% מהשכר" value={nis(r.employerPension)} />}
+        {pension && <Row color={C.pension} label="פנסיה — פיצויים" note={`${sev}% מהשכר`} value={nis(r.employerSeverance)} />}
+        {study && <Row color={C.study} label="קרן השתלמות — חלק המעסיק" note="7.5% מהשכר" value={nis(r.employerStudy)} />}
+        <Row color={C.ni} label="ביטוח לאומי — חלק המעסיק" note="4.51% עד ₪7,703 ו-7.6% עד התקרה" value={nis(r.employerNi)} />
+        <Row strong label="עלות מעסיק כוללת" value={nis(r.employerCost)} />
+        {pension && (
+          <div className="mt-3">
+            <span className="mb-1.5 block text-[13px] font-bold text-navy">הפרשה לפיצויים</span>
+            <Segmented label="הפרשה לפיצויים" value={sev} onChange={setSev} options={[{ value: "6", label: "6% · מינימום בחוק" }, { value: "8.33", label: "8.33% · פיצויים מלאים" }]} />
+          </div>
+        )}
+      </Panel>
+
+      <FullPicture net={r.net} taxes={r.incomeTax + r.nationalInsurance + r.health + r.employerNi} savings={r.totalSavings} cost={r.employerCost} />
+
+      <BracketsTable gross={gross + r.studyBenefit + r.pensionBenefit} benefit={r.studyBenefit + r.pensionBenefit} />
 
       <Assumptions items={[
         "מדרגות מס 2026 (כולל ריווח מדרגות 20% ו-31% בחוק ההסדרים): 10% עד ₪7,010 · 14% עד ₪10,060 · 20% עד ₪19,000 · 31% עד ₪25,100 · 35% עד ₪46,690 · 47% מעליו, ומס יסף 3% מעל ₪60,130.",
         "נקודת זיכוי ₪242 לחודש. ביטוח לאומי ובריאות לשכיר: 4.27% עד ₪7,703 ו-12.17% עד התקרה ₪51,910 (לפי אתר הביטוח הלאומי).",
-        "זיכוי 35% על הפקדת העובד לפנסיה, עד 7% משכר של עד ₪9,700. החישוב לשכיר במשרה אחת, בלי שווי רכב, שעות נוספות או הפרשות מעסיק מעל התקרה.",
+        "זיכוי 35% על הפקדת העובד לפנסיה, עד 7% משכר של עד ₪9,700.",
+        "הפרשות מעסיק: פנסיה 6.5%, פיצויים 6% (המינימום בצו ההרחבה) או 8.33%, קרן השתלמות 7.5%. ביטוח לאומי מעסיק 4.51% עד ₪7,703 ו-7.6% עד ₪51,910.",
+        "שווי: הפקדת המעסיק לקרן השתלמות על שכר מעל ₪15,712 נזקפת להכנסה (מס הכנסה וביטוח לאומי). תגמולי מעסיק לפנסיה פטורים עד 7.5% משכר של עד ₪34,423, ופיצויים עד ₪3,798 לחודש — העודף נזקף להכנסה החייבת במס.",
+        "החישוב לשכיר במשרה אחת, בלי שווי רכב, שעות נוספות או הטבות אחרות.",
         "התוצאה הערכה בלבד — התלוש בפועל עשוי להשתנות.",
       ]} />
     </div>
@@ -236,7 +260,7 @@ function Assumptions({ items }: { items: string[] }) {
 }
 
 /** טבלת מדרגות מס 2026 — כמה מהשכר נופל בכל מדרגה וכמה מס עליו; המדרגה השולית מודגשת */
-function BracketsTable({ gross }: { gross: number }) {
+function BracketsTable({ gross, benefit = 0 }: { gross: number; benefit?: number }) {
   let prev = 0;
   const rows = TAX_2026.brackets.map((b) => {
     const from = prev, inB = Math.max(0, Math.min(gross, b.upTo) - from);
@@ -249,7 +273,7 @@ function BracketsTable({ gross }: { gross: number }) {
   return (
     <Panel>
       <h2 className="text-[16px] font-black text-navy">מדרגות מס הכנסה 2026</h2>
-      <p className="mb-2 mt-0.5 text-[12.5px] text-muted">לחודש · כל מדרגה ממוסה רק על החלק של השכר שנמצא בתוכה</p>
+      <p className="mb-2 mt-0.5 text-[12.5px] text-muted">לחודש · כל מדרגה ממוסה רק על החלק של השכר שנמצא בתוכה{benefit > 0 ? ` · ההכנסה החייבת כוללת שווי ${nis(benefit)}` : ""}</p>
       <div className="overflow-hidden rounded-2xl border border-line">
         <table className="w-full text-[13px]">
           <thead className="bg-royal/[0.05] text-[12px] text-muted">
@@ -278,6 +302,29 @@ function BracketsTable({ gross }: { gross: number }) {
           </tbody>
         </table>
       </div>
+    </Panel>
+  );
+}
+
+/** התמונה המלאה: לאן הולך כל שקל שהמעסיק מוציא — נטו לחשבון, מיסים, וחיסכון לטובתך */
+function FullPicture({ net, taxes, savings, cost }: { net: number; taxes: number; savings: number; cost: number }) {
+  const t = Math.max(1, cost);
+  const parts = [
+    { key: "net", label: "נטו לחשבון הבנק", value: net, color: C.net },
+    { key: "save", label: "חיסכון לטובתך (פנסיה, פיצויים, השתלמות)", value: savings, color: C.pension },
+    { key: "tax", label: "מסים (מס הכנסה, ביטוח לאומי ובריאות — עובד ומעסיק)", value: taxes, color: C.tax },
+  ];
+  return (
+    <Panel>
+      <h2 className="text-[16px] font-black text-navy">התמונה המלאה</h2>
+      <p className="mb-3 mt-0.5 text-[12.5px] text-muted">מכל {nis(cost)} שהמעסיק מוציא עליך בחודש:</p>
+      <div className="flex h-5 gap-[2px] overflow-hidden rounded-full" role="img" aria-label={parts.map((p) => `${p.label} ${nis(p.value)}`).join(", ")}>
+        {parts.map((p) => <span key={p.key} className="h-full first:rounded-r-full last:rounded-l-full" style={{ width: `${(p.value / t) * 100}%`, background: p.color }} />)}
+      </div>
+      <div className="mt-2">
+        {parts.map((p) => <Row key={p.key} color={p.color} label={p.label} value={`${nis(p.value)} · ${pct(p.value / t, 0)}`} />)}
+      </div>
+      <p className="mt-1 text-[12px] leading-relaxed text-muted">יחד עם החיסכון, השווי האמיתי של השכר שלך הוא {nis(net + savings)} בחודש.</p>
     </Panel>
   );
 }

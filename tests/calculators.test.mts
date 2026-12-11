@@ -72,7 +72,7 @@ test("אימות עצמאי: חישוב לפי הספים השנתיים (÷12) 
   };
   for (let g = 0; g <= 100000; g += 97) {
     const r = grossToNet({ gross: g, creditPoints: 2.25, pensionPct: 0.06, studyFundPct: 0 });
-    near(r.taxBeforeCredits, taxM(g), 0.011);
+    near(r.taxBeforeCredits, taxM(g + r.pensionBenefit), 0.011);
   }
 });
 
@@ -84,4 +84,29 @@ test("השוואה לפרסום חיצוני: ברוטו 15,000 עם פנסיה 
   // ריווח המדרגות 2026 חוסך עד כ-420 ₪ בחודש (מעל 25,100) לעומת המדרגות הקודמות 16,150/22,440
   const old = (g: number) => { const b: [number, number][] = [[7010, .1], [10060, .14], [16150, .2], [22440, .31], [46690, .35], [Infinity, .47]]; let t = 0, lo = 0; for (const [hi, rr] of b) { if (g > lo) t += (Math.min(g, hi) - lo) * rr; lo = hi; } return t; };
   near(old(30000) - bracketTax(30000), 2850 * 0.11 + 2660 * 0.04, 0.01);
+});
+
+test("הפרשות מעסיק, שווי ועלות מעסיק", () => {
+  // 15,000 עם פנסיה (פיצויים 6%) וקרן השתלמות — מתחת לתקרת ההשתלמות, אין שווי
+  const a = grossToNet({ gross: 15000, creditPoints: 2.25, pensionPct: 0.06, studyFundPct: 0.025, severancePct: 0.06 });
+  near(a.employerPension, 975); near(a.employerSeverance, 900); near(a.employerStudy, 1125);
+  near(a.employerNi, 7703 * 0.0451 + 7297 * 0.076);
+  assert.equal(a.studyBenefit, 0); assert.equal(a.pensionBenefit, 0);
+  near(a.employerCost, 15000 + 975 + 900 + 1125 + a.employerNi);
+  near(a.totalSavings, 900 + 375 + 975 + 900 + 1125);
+  // 20,000 עם השתלמות: שווי = 7.5% × (20,000 − 15,712) = 321.60, ממוסה וחייב בביטוח לאומי
+  const b = grossToNet({ gross: 20000, creditPoints: 2.25, pensionPct: 0.06, studyFundPct: 0.025 });
+  const bNo = grossToNet({ gross: 20000, creditPoints: 2.25, pensionPct: 0.06, studyFundPct: 0 });
+  near(b.studyBenefit, 321.6);
+  near(b.taxBeforeCredits, bracketTax(20321.6));
+  near(b.nationalInsurance, 7703 * 0.0104 + (20321.6 - 7703) * 0.07);
+  near(bNo.net - b.net, 500 + (b.incomeTax - bNo.incomeTax) + (b.nationalInsurance - bNo.nationalInsurance) + (b.health - bNo.health), 0.02);
+  // פנסיה: שווי רק מעל הפטור — תגמולים 6.5% מעל 7.5%×34,423, פיצויים 8.33% מעל 3,798
+  const c = grossToNet({ gross: 50000, creditPoints: 2.25, pensionPct: 0.06, studyFundPct: 0, severancePct: 0.0833 });
+  near(c.pensionBenefit, (3250 - 0.075 * 34423) + (4165 - 3798));
+  const d = grossToNet({ gross: 30000, creditPoints: 2.25, pensionPct: 0.06, studyFundPct: 0, severancePct: 0.0833 });
+  assert.equal(d.pensionBenefit, 0);
+  // בלי פנסיה ובלי השתלמות — אין הפרשות מעסיק
+  const e = grossToNet({ gross: 10000, creditPoints: 2.25, pensionPct: 0, studyFundPct: 0 });
+  assert.equal(e.employerPension + e.employerSeverance + e.employerStudy, 0);
 });
