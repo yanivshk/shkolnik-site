@@ -20,9 +20,12 @@ export function SliderField({ label, value, onChange, min, max, step, unit, hint
   const editing = useRef(false);
   useEffect(() => { if (!editing.current) setText(fmtInput(value, digits)); }, [value, digits]);
   const p = Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100));
+  // רק ספרות (ונקודה עשרונית) נחשבות; טקסט אחר או שדה ריק לא משנים את הערך. תקרה: פי 20 מהסליידר
   const commit = (s: string) => {
-    const n = Number(s.replace(/[^\d.]/g, ""));
-    if (Number.isFinite(n) && s.trim() !== "") onChange(Math.max(0, n));
+    const clean = s.replace(/[^\d.]/g, "");
+    if (!/\d/.test(clean)) return;
+    const n = Number(clean);
+    if (Number.isFinite(n)) onChange(Math.min(max * 20, Math.max(0, n)));
   };
   return (
     <div className="rounded-[22px] border border-line bg-white p-4 shadow-[0_8px_24px_-18px_rgba(19,48,110,.45)]">

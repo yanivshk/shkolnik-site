@@ -61,3 +61,27 @@ test("הלוואה: שפיצר וקרן שווה", () => {
   const zero = loan({ amount: 12000, months: 12, annualRate: 0, method: "spitzer" });
   near(zero.firstPayment, 1000);
 });
+
+test("אימות עצמאי: חישוב לפי הספים השנתיים (÷12) זהה למנוע בכל טווח השכר", () => {
+  const annual: [number, number][] = [[84120, 0.1], [120720, 0.14], [228000, 0.2], [301200, 0.31], [560280, 0.35], [Infinity, 0.47]];
+  const taxM = (g: number) => {
+    const y = g * 12; let t = 0, lo = 0;
+    for (const [hi, r] of annual) { if (y > lo) t += (Math.min(y, hi) - lo) * r; lo = hi; }
+    if (y > 721560) t += (y - 721560) * 0.03;
+    return t / 12;
+  };
+  for (let g = 0; g <= 100000; g += 97) {
+    const r = grossToNet({ gross: g, creditPoints: 2.25, pensionPct: 0.06, studyFundPct: 0 });
+    near(r.taxBeforeCredits, taxM(g), 0.011);
+  }
+});
+
+test("השוואה לפרסום חיצוני: ברוטו 15,000 עם פנסיה — נטו 11,549, ב״ל ובריאות 1,217, מס לפני זיכויים 2,116", () => {
+  const r = grossToNet({ gross: 15000, creditPoints: 2.25, pensionPct: 0.06, studyFundPct: 0 });
+  near(Math.round(r.net), 11549, 0.5);
+  near(Math.round(r.nationalInsurance + r.health), 1217, 0.5);
+  near(Math.round(r.taxBeforeCredits), 2116, 0.5);
+  // ריווח המדרגות 2026 חוסך עד כ-420 ₪ בחודש (מעל 25,100) לעומת המדרגות הקודמות 16,150/22,440
+  const old = (g: number) => { const b: [number, number][] = [[7010, .1], [10060, .14], [16150, .2], [22440, .31], [46690, .35], [Infinity, .47]]; let t = 0, lo = 0; for (const [hi, rr] of b) { if (g > lo) t += (Math.min(g, hi) - lo) * rr; lo = hi; } return t; };
+  near(old(30000) - bracketTax(30000), 2850 * 0.11 + 2660 * 0.04, 0.01);
+});
