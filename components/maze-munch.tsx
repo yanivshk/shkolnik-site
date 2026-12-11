@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { TouchSurface } from "@/components/touch-surface";
 import { NewRecordForm, RecordHud, beatsRecord, useSiteRecord } from "@/components/game-record";
 import { COLS, MAZE_NAMES, ROWS, deserializeGame, mazeOf, newGame, serializeGame, setWant, step, type Dir, type Event, type Game } from "@/lib/maze-game";
 
@@ -471,7 +472,7 @@ export function MazeMunch() {
               <span className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full bg-gold px-5 py-2.5 text-[17px] font-black text-navy shadow-[0_4px_0_#b98c00]">
                 ▶ {phase === "paused" ? "המשך" : phase === "over" ? "משחק חדש" : "התחלה"}
               </span>
-              {phase === "intro" && <span className="mt-4 block px-6 text-[13px] leading-relaxed text-white/80">אספו את כל הנקודות. אבן זהב הופכת את הכוכבים לפגיעים. גררו אצבע בתוך הקוביה שמתחת למבוך — לכל כיוון.</span>}
+              {phase === "intro" && <span className="mt-4 block px-6 text-[13px] leading-relaxed text-white/80">אספו את כל הנקודות. אבן זהב הופכת את הכוכבים לפגיעים. גררו אצבע בכל מקום בחצי התחתון של המסך — לכל כיוון.</span>}
             </span>
           </button>
         ))}
@@ -479,7 +480,7 @@ export function MazeMunch() {
 
       {/* קוביית שליטה: אצבע אחת שנגררת בתוכה לכל כיוון — כמו משטח מגע במחשב נייד */}
       <div className="mt-2.5 flex justify-center">
-        <TouchPad onDir={turn} />
+        <TouchPad onDir={turn} active={phase === "running"} />
       </div>
     </div>
   );
@@ -489,7 +490,7 @@ export function MazeMunch() {
  * קוביית מגע: גוררים אצבע בתוכה — כשהיא זזה כ-14 פיקסלים, הכיוון הדומיננטי (ימינה/שמאלה/למעלה/למטה)
  * נשלח לדמות, ונקודת העיגון מתחדשת כך שאפשר להמשיך ולפנות בלי להרים את האצבע.
  */
-function TouchPad({ onDir }: { onDir: (d: Dir) => void }) {
+function TouchPad({ onDir, active }: { onDir: (d: Dir) => void; active: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const anchor = useRef<{ id: number; x: number; y: number } | null>(null);
   const [lit, setLit] = useState<Dir>("none");
@@ -498,11 +499,14 @@ function TouchPad({ onDir }: { onDir: (d: Dir) => void }) {
   // העיגול שמתחת לאצבע זז ישירות ב-DOM (בלי רינדור של React) — תגובה מיידית
   const knobEl = useRef<HTMLSpanElement>(null);
   const last = useRef<Dir>("none");
+  // העיגול בקובייה מראה את תנועת האצבע מנקודת ההתחלה — גם כשהאצבע בכל מקום בחצי התחתון של המסך
+  const start = useRef<{ x: number; y: number } | null>(null);
   const place = (x: number, y: number) => {
-    const r = ref.current!.getBoundingClientRect(), k = knobEl.current;
-    if (!k) return;
+    const r = ref.current?.getBoundingClientRect(), k = knobEl.current, s = start.current;
+    if (!r || !k || !s) return;
     k.style.opacity = "1";
-    k.style.transform = `translate(${Math.min(r.width - 20, Math.max(20, x - r.left)) - 20}px, ${Math.min(r.height - 20, Math.max(20, y - r.top)) - 20}px)`;
+    const kx = Math.min(r.width - 20, Math.max(20, r.width / 2 + (x - s.x) * 0.8)), ky = Math.min(r.height - 20, Math.max(20, r.height / 2 + (y - s.y) * 0.8));
+    k.style.transform = `translate(${kx - 20}px, ${ky - 20}px)`;
   };
   const fire = (d: Dir) => {
     onDir(d);
@@ -514,13 +518,14 @@ function TouchPad({ onDir }: { onDir: (d: Dir) => void }) {
   const down = (e: React.PointerEvent) => {
     e.preventDefault();
     if (anchor.current) return; // אצבע אחת בלבד
-    ref.current?.setPointerCapture(e.pointerId);
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
     anchor.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    start.current = { x: e.clientX, y: e.clientY };
     last.current = "none";
     place(e.clientX, e.clientY);
   };
-  // רגישות מרבית: מספיקה תזוזה של 4.5 פיקסלים, ונבדקות גם נקודות הביניים שהדפדפן מאחד (coalesced) — כך הכיוון מזוהה כבר בתחילת התנועה
-  const SENS = 4.5;
+  // רגישות: מספיקה תזוזה של 5 פיקסלים (10% פחות רגיש מ-4.5), ונבדקות גם נקודות הביניים שהדפדפן מאחד (coalesced) — כך הכיוון מזוהה כבר בתחילת התנועה
+  const SENS = 5;
   const move = (e: React.PointerEvent) => {
     const a = anchor.current;
     if (!a || a.id !== e.pointerId) return;
@@ -539,12 +544,13 @@ function TouchPad({ onDir }: { onDir: (d: Dir) => void }) {
   const up = (e: React.PointerEvent) => { if (anchor.current?.id === e.pointerId) { anchor.current = null; last.current = "none"; if (knobEl.current) knobEl.current.style.opacity = "0"; } };
 
   const arrow = (d: Dir) => ({ left: "M15 6l-6 6 6 6", right: "M9 6l6 6-6 6", up: "M6 15l6-6 6 6", down: "M6 9l6 6 6-6", none: "" })[d];
+  const surface = <TouchSurface active={active} onDown={down} onMove={move} onUp={up} label="משטח שליטה — גררו אצבע לכל כיוון בכל מקום בחצי התחתון של המסך" />;
   const pos: Record<string, string> = {
     up: "left-1/2 top-1 -translate-x-1/2", down: "left-1/2 bottom-1 -translate-x-1/2",
     left: "top-1/2 left-1 -translate-y-1/2", right: "top-1/2 right-1 -translate-y-1/2",
   };
   return (
-    <div
+    <>{surface}<div
       ref={ref}
       role="group"
       aria-label="קוביית שליטה — גררו אצבע לכל כיוון"
@@ -563,7 +569,7 @@ function TouchPad({ onDir }: { onDir: (d: Dir) => void }) {
         </span>
       ))}
       <span ref={knobEl} aria-hidden className="pointer-events-none absolute left-0 top-0 h-10 w-10 rounded-full bg-royal/25 opacity-0 ring-2 ring-royal/40 transition-opacity duration-100" />
-    </div>
+    </div></>
   );
 }
 
