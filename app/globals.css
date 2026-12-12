@@ -345,6 +345,8 @@ html.hide-native-scroll::-webkit-scrollbar, html.hide-native-scroll body::-webki
 /* משחקים: בזמן משחק — החצי התחתון של המסך הוא משטח שליטה בלבד */
 .game-surface { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 html.game-touch, html.game-touch body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
+/* בזמן משחק — תריס התפריט מוסתר כדי שלא יפריע לשליטה במגע */
+html.game-touch .edge-handle, html.game-touch .menu-backdrop { display: none; }
 
 /* מחשבונים: סליידר גדול ונוח לאגודל. בעברית המינימום מימין — המילוי מימין עד הידית */
 .calc-range { -webkit-appearance: none; appearance: none; height: 40px; background: transparent; outline: none; touch-action: pan-y; cursor: pointer; }

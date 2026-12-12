@@ -253,7 +253,13 @@ function render(x: CanvasRenderingContext2D, g: Game, now: number) {
   for (const c of g.cars) drawCar(x, c.x, c.y, CAR_COLORS[c.color % CAR_COLORS.length], c.kind, { night, blink: c.blink, now, tilt: (c.x - (RL + LW * (c.lane + 0.5))) * -0.004 });
   // השחקן
   const blink = g.invuln > 0 && Math.floor(now * 12) % 2 === 0;
-  if (g.state !== "over" && !blink) drawCar(x, g.player.x, PLAYER_Y, "#1d4aa8", 0, { player: true, tilt: g.player.tilt, night, boost: g.boost > 0, now });
+  if (g.state !== "over" && !blink) {
+    drawCar(x, g.player.x, PLAYER_Y, "#1d4aa8", 0, { player: true, tilt: g.player.tilt, night, boost: g.boost > 0, now });
+    if ((g.brake ?? 0) > 0.05) { // אורות בלם
+      x.save(); x.shadowColor = "#ff3b3b"; x.shadowBlur = 12; x.fillStyle = "#ff4d4d";
+      x.fillRect(g.player.x - CAR_W / 2 + 3, PLAYER_Y + CAR_H / 2 - 3, 7, 3.5); x.fillRect(g.player.x + CAR_W / 2 - 10, PLAYER_Y + CAR_H / 2 - 3, 7, 3.5); x.restore();
+    }
+  }
   if (night) { // לילה: האפלה עדינה מחוץ לכביש
     const v = x.createRadialGradient(W / 2, PLAYER_Y - 60, 80, W / 2, PLAYER_Y - 60, 420);
     v.addColorStop(0, "rgba(8,14,30,0)"); v.addColorStop(1, "rgba(8,14,30,.3)"); x.fillStyle = v; x.fillRect(0, 0, W, H);
@@ -307,8 +313,8 @@ function pill(x: CanvasRenderingContext2D, px: number, py: number, w: number, h:
 const Heart = <svg viewBox="0 0 24 24" className="h-[15px] w-[15px]" aria-hidden><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z" fill="#f43f5e" /></svg>;
 
 const adapter: RaceAdapter<Game> = {
-  id: "highway", title: "כביש מהיר", W, H, padLabel: "משטח נהיגה — גררו ימינה ושמאלה בחצי התחתון של המסך; הקשה קצרה מפעילה ניטרו",
-  intro: "עקפו מכוניות, אספו מטבעות ומלאו את הניטרו. עקיפה צמודה נותנת קומבו. כל 2 ק\"מ — אזור חדש. גררו אצבע ימינה ושמאלה בחצי התחתון של המסך, והקשה קצרה מפעילה ניטרו.",
+  id: "highway", title: "כביש מהיר", W, H, padLabel: "משטח נהיגה — גררו ימינה ושמאלה; גרירה למטה מאטה; הקשה קצרה מפעילה ניטרו",
+  intro: "עקפו מכוניות, אספו מטבעות ומלאו את הניטרו. עקיפה צמודה נותנת קומבו. כל 2 ק\"מ — אזור חדש. גררו אצבע ימינה ושמאלה בחצי התחתון של המסך, גרירה למטה מאטה עד עצירה, והקשה קצרה מפעילה ניטרו.",
   newGame, step: (g, dt) => step(g, dt), render, serialize, deserialize,
   isOver: (g) => g.state === "over",
   hud: (g) => ({ score: g.score, level: (g.dist / 1000).toFixed(1), levelLabel: 'ק"מ', lives: g.lives }),
@@ -318,11 +324,12 @@ const adapter: RaceAdapter<Game> = {
     else if (e === "nitro") s.nitro(); else if (e === "nitro-ready") s.ready(); else if (e === "zone") s.zone(); else if (e === "heart") s.heart(); else if (e === "over") s.over();
   },
   engine: (g) => ({ k: Math.min(1, g.speed / 560), on: g.state !== "over", boost: g.boost > 0 }),
-  padDown: () => {},
+  padDown: (g) => { g.brake = 0; },
+  padMoveY: (g, dy) => { g.brake = Math.max(0, Math.min(1, (dy - 8) / 90)); },
   padMove: (g, dx) => movePlayerBy(g, dx * 1.45),
-  padUp: (g, tapped) => { if (tapped) fireNitro(g); },
-  keyDown: (g, k) => { if (k === "ArrowLeft") g.player.move = -1; else if (k === "ArrowRight") g.player.move = 1; else if (k === "ArrowUp" || k === " ") fireNitro(g); return true; },
-  keyUp: (g, k) => { if ((k === "ArrowLeft" && g.player.move < 0) || (k === "ArrowRight" && g.player.move > 0)) g.player.move = 0; },
+  padUp: (g, tapped) => { g.brake = 0; if (tapped) fireNitro(g); },
+  keyDown: (g, k) => { if (k === "ArrowLeft") g.player.move = -1; else if (k === "ArrowRight") g.player.move = 1; else if (k === "ArrowDown") g.brake = 1; else if (k === "ArrowUp" || k === " ") fireNitro(g); return true; },
+  keyUp: (g, k) => { if ((k === "ArrowLeft" && g.player.move < 0) || (k === "ArrowRight" && g.player.move > 0)) g.player.move = 0; if (k === "ArrowDown") g.brake = 0; },
 };
 
 export function Highway() {

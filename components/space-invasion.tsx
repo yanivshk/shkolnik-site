@@ -443,7 +443,7 @@ export function SpaceInvasion() {
  * וכל עוד האצבע על הקובייה התותח יורה. אצבע אחת בלבד.
  */
 const GAIN = 1.215; // יחידות משחק לכל פיקסל גרירה (10% פחות רגיש מ-1.35)
-export function ShooterPad({ onDown, onMove, onUp, active, label }: { onDown: () => void; onMove: (dx: number) => void; onUp: () => void; active: boolean; label?: string }) {
+export function ShooterPad({ onDown, onMove, onMoveY, onUp, active, label }: { onDown: () => void; onMove: (dx: number) => void; onMoveY?: (dyFromStart: number) => void; onUp: () => void; active: boolean; label?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const knobEl = useRef<HTMLSpanElement>(null);
   const finger = useRef<{ id: number; x: number } | null>(null);
@@ -484,6 +484,7 @@ export function ShooterPad({ onDown, onMove, onUp, active, label }: { onDown: ()
       if (litTimer.current) clearTimeout(litTimer.current);
       litTimer.current = setTimeout(() => setLit("none"), 160);
     }
+    if (onMoveY && start.current) onMoveY(e.clientY - start.current.y);
     place(e.clientX, e.clientY);
   };
   const up = (e: React.PointerEvent) => {
