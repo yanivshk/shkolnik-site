@@ -1,5 +1,6 @@
 "use client";
 
+import { SoundIcon } from "@/components/sound-icon";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TouchSurface } from "@/components/touch-surface";
 import { NewRecordForm, RecordHud, beatsRecord, useSiteRecord } from "@/components/game-record";
@@ -433,7 +434,7 @@ export function MazeMunch() {
         <span className="flex items-baseline gap-1"><span className="text-[11.5px] font-bold text-muted">שלב</span><span className="tabular text-[17px] font-black text-navy">{hud.level}</span></span>
         <span className="flex items-center gap-0.5" aria-label={`חיים: ${hud.lives}`}>{Array.from({ length: Math.max(0, Math.min(5, hud.lives)) }, (_, i) => <LifeIcon key={i} />)}</span>
         <span className="flex items-center gap-1">
-          <button type="button" onClick={() => { sound.current?.unlock(); setMuted((m) => !m); }} aria-label={muted ? "הפעלת צליל" : "השתקה"} className="grid h-8 w-8 place-items-center rounded-xl bg-royal/[0.06] text-[15px]">{muted ? "🔇" : "🔊"}</button>
+          <button type="button" onClick={() => { sound.current?.unlock(); setMuted((m) => !m); }} aria-label={muted ? "הפעלת צליל" : "השתקה"} className="grid h-8 w-8 place-items-center rounded-xl bg-royal/[0.06] text-royal"><SoundIcon muted={muted} /></button>
           <button type="button" onClick={togglePause} disabled={phase === "intro" || phase === "over"} aria-label={phase === "paused" ? "המשך" : "הפסקה"} className="grid h-8 w-8 place-items-center rounded-xl bg-royal/[0.06] text-[12px] font-black text-royal disabled:opacity-40">{phase === "paused" ? "▶" : "❚❚"}</button>
         </span>
       </div>
