@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ShareButton } from "@/components/share-button";
 import { ScrollTrack } from "@/components/scroll-track";
@@ -91,7 +91,10 @@ function Ico({ d, className }: { d: string; className: string }) {
 }
 
 /** כפתור תפריט (☰) שפותח מסך אריחים מלא: כל הדפים לפי נושא, הדף הנוכחי מסומן. יציאה: "לעמוד הבית", כפתור הבית, Escape או מעבר לדף */
-export function SiteMenu({ large = false }: { /** כפתור גדול ובולט יותר (עמוד הבית) */ large?: boolean } = {}) {
+export function SiteMenu({ large = false, edgeHandle = false }: {
+  /** כפתור גדול ובולט יותר (עמוד הבית) */ large?: boolean;
+  /** ידית משיכה בצד שמאל: גוררים ימינה והתפריט נפתח יחד עם האצבע (עמוד הבית) */ edgeHandle?: boolean;
+} = {}) {
   const [open, setOpen] = useState(false);
   // shown: מצב הכניסה/יציאה של האנימציה (התפריט נשאר מורכב בזמן היציאה)
   const [shown, setShown] = useState(false);
@@ -101,13 +104,86 @@ export function SiteMenu({ large = false }: { /** כפתור גדול ובולט
     if (closeTimer.current) { clearTimeout(closeTimer.current); closeTimer.current = null; }
     if (open) setShown(true); else setOpen(true);
   };
-  const closeMenu = useCallback(() => { setShown(false); closeTimer.current = setTimeout(() => setOpen(false), 200); }, []);
+  const closeMenu = useCallback(() => { setShown(false); closeTimer.current = setTimeout(() => { viaDrag.current = false; setOpen(false); }, 200); }, []);
   useEffect(() => {
-    if (!open) return;
+    if (!open || viaDrag.current) return;
     // פריים אחד במצב "סגור" ואז מעבר למצב "פתוח" — כך הכניסה מונפשת
     const id = requestAnimationFrame(() => requestAnimationFrame(() => setShown(true)));
     return () => cancelAnimationFrame(id);
   }, [open]);
+  /* ---------- ידית המשיכה: מעקב 1:1 אחרי האצבע, ובשחרור — השלמה או חזרה לפי מרחק ומהירות ---------- */
+  const [dragging, setDragging] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  // עם ידית משיכה: התפריט נבנה מראש (מוסתר) אחרי הטעינה — כדי שהגרירה תגיב מהפיקסל הראשון, בלי השהיית בנייה
+  const [premount, setPremount] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+    if (!edgeHandle) return;
+    const t = setTimeout(() => setPremount(true), 700);
+    return () => clearTimeout(t);
+  }, [edgeHandle]);
+  const viaDrag = useRef(false);
+  const backdrop = useRef<HTMLDivElement>(null);
+  const handleEl = useRef<HTMLButtonElement>(null);
+  const g = useRef<{ id: number; x0: number; x: number; t: number; t0: number; v: number; W: number; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
+  /** מיקום האצבע (x) → התפריט נחשף עד x, הרקע מתכהה לפי ההתקדמות, הידית צמודה לאצבע. כתיבה ישירה ל-DOM, בלי רינדור */
+  const setPos = (x: number) => {
+    const s = g.current; if (!s) return;
+    const W = s.W, p = Math.max(0, Math.min(1, x / W));
+    if (scroller.current) scroller.current.style.transform = `translate3d(${Math.min(0, x - W)}px,0,0)`;
+    if (backdrop.current) backdrop.current.style.opacity = String(0.45 * p);
+    if (handleEl.current) handleEl.current.style.transform = `translate3d(${Math.max(0, x - s.x0)}px,0,0)`;
+  };
+  useLayoutEffect(() => { if (dragging && g.current) setPos(g.current.x); });
+  const settle = (target: number, done: () => void) => {
+    const s = g.current; if (!s) return done();
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const dist = Math.abs(target - s.x) / s.W;
+    const ms = reduce ? 180 : Math.round(220 + 280 * dist); // 220–500ms, לפי המרחק שנשאר
+    const tr = `transform ${ms}ms cubic-bezier(0.32, 0.72, 0, 1)`;
+    for (const el of [scroller.current, handleEl.current]) if (el) el.style.transition = tr;
+    if (backdrop.current) backdrop.current.style.transition = `opacity ${ms}ms cubic-bezier(0.32, 0.72, 0, 1)`;
+    requestAnimationFrame(() => { s.x = target; setPos(target); });
+    setTimeout(() => {
+      for (const el of [scroller.current, handleEl.current, backdrop.current]) if (el) { el.style.transition = ""; el.style.transform = ""; }
+      if (backdrop.current) backdrop.current.style.opacity = "";
+      done();
+    }, ms + 30);
+  };
+  const onHandleDown = (e: React.PointerEvent) => {
+    if (g.current) return;
+    e.preventDefault();
+    handleEl.current?.setPointerCapture(e.pointerId);
+    if (closeTimer.current) { clearTimeout(closeTimer.current); closeTimer.current = null; }
+    viaDrag.current = true;
+    g.current = { id: e.pointerId, x0: e.clientX, x: e.clientX, t: e.timeStamp, t0: e.timeStamp, v: 0, W: window.innerWidth, moved: false };
+    if (scroller.current) { scroller.current.style.transition = "none"; setPos(e.clientX); } // התפריט כבר בנוי — מזיזים מיד
+    setShown(false); setOpen(true); setDragging(true);
+  };
+  const onHandleMove = (e: React.PointerEvent) => {
+    const s = g.current; if (!s || s.id !== e.pointerId) return;
+    const now = e.timeStamp, x = e.clientX, dt = Math.max(1, now - s.t);
+    s.v = 0.7 * ((x - s.x) / dt) + 0.3 * s.v; // מהירות (פיקסלים למילישנייה), מוחלקת
+    s.x = x; s.t = now;
+    if (Math.abs(x - s.x0) > 6) s.moved = true;
+    setPos(x);
+  };
+  const onHandleUp = (e: React.PointerEvent) => {
+    const s = g.current; if (!s || s.id !== e.pointerId) return;
+    suppressClick.current = true;
+    const now = e.timeStamp, p = s.x / s.W, fresh = now - s.t > 120 ? 0 : s.v;
+    // הטלה: תנועה קצרה ומהירה ימינה (מהירות ממוצעת של כל המחווה מעל 0.5 פיקסל למילישנייה)
+    const fling = s.x - s.x0 > 40 && (s.x - s.x0) / Math.max(1, now - s.t0) > 0.5 && fresh > -0.2;
+    // הקשה בלי גרירה, יותר מחצי מסך (בלי משיכה חזרה), או הטלה → נפתח עד הסוף. אחרת — חוזר
+    const complete = !s.moved || (p > 0.5 && fresh > -0.4) || fling;
+    settle(complete ? s.W : 0, () => {
+      g.current = null; setDragging(false);
+      if (complete) setShown(true);
+      else { viaDrag.current = false; setOpen(false); }
+    });
+  };
+
   const [path, setPath] = useState("");
   // מחוון גלילה: כמה מהתפריט נגלל (0–1), והאם יש בכלל מה לגלול
   const scroller = useRef<HTMLDivElement>(null);
@@ -156,8 +232,31 @@ export function SiteMenu({ large = false }: { /** כפתור גדול ובולט
         <svg viewBox="0 0 24 24" className={large ? "h-6 w-6" : "h-5 w-5"} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 7h16M4 12h16M4 17h16" /></svg>
       </button>
 
-      {open && createPortal(
-        <div ref={scroller} onScroll={measure} data-state={shown ? "open" : "closed"} className="tiles-root fixed inset-0 z-[80] overflow-y-auto overscroll-contain text-ink" role="dialog" aria-modal="true" aria-label="כל הדפים" dir="rtl">
+      {edgeHandle && mounted && (!open || dragging) && createPortal(
+        <>
+          <div ref={backdrop} className="menu-backdrop" aria-hidden />
+          <button
+            ref={handleEl}
+            type="button"
+            className="edge-handle"
+            aria-label="פתיחת תפריט — גררו ימינה"
+            onPointerDown={onHandleDown}
+            onPointerMove={onHandleMove}
+            onPointerUp={onHandleUp}
+            onPointerCancel={onHandleUp}
+            onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } openMenu(); }}
+          >
+            <span className="edge-handle-pill">
+              <span className="edge-handle-grip" aria-hidden />
+              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
+            </span>
+          </button>
+        </>,
+        document.body,
+      )}
+
+      {(open || premount) && createPortal(
+        <div ref={scroller} onScroll={measure} data-state={dragging ? "drag" : shown ? "open" : "closed"} aria-hidden={open ? undefined : true} className={`${open ? "" : "tiles-idle "}tiles-root fixed inset-0 z-[80] overflow-y-auto overscroll-contain text-ink`} role="dialog" aria-modal="true" aria-label="כל הדפים" dir="rtl">
           <div className="tiles-aura" aria-hidden />
           <nav className="relative mx-auto max-w-xl px-4 pb-28" style={{ paddingTop: "calc(16px + env(safe-area-inset-top, 0px))" }}>
             <div className="menu-group mb-4 flex items-center justify-between gap-2" style={{ ["--d" as string]: "0ms" }}>
