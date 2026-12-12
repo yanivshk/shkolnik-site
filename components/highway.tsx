@@ -35,7 +35,7 @@ function drawCar(x: CanvasRenderingContext2D, cx: number, cy: number, color: str
   x.save(); x.translate(cx, cy); x.rotate(opts.tilt ?? 0);
   if (opts.night) { // פנסים קדמיים — אלומת אור רכה
     const g = x.createLinearGradient(0, -h / 2, 0, -h / 2 - 90);
-    g.addColorStop(0, "rgba(254,243,199,.5)"); g.addColorStop(1, "rgba(254,243,199,0)");
+    g.addColorStop(0, "rgba(254,243,199,.36)"); g.addColorStop(1, "rgba(254,243,199,0)");
     x.fillStyle = g; x.beginPath(); x.moveTo(-w / 2 + 3, -h / 2); x.lineTo(w / 2 - 3, -h / 2); x.lineTo(w / 2 + 18, -h / 2 - 90); x.lineTo(-w / 2 - 18, -h / 2 - 90); x.fill();
   }
   // צל רך בשתי שכבות
@@ -221,7 +221,11 @@ function render(x: CanvasRenderingContext2D, g: Game, now: number) {
   if (night) { // השתקפויות פנסים על כביש רטוב
     for (let k = Math.floor((g.scroll - H) / 184) - 1; k < g.scroll / 184 + 1; k++) {
       const y = H - (k * 184 - (g.scroll - H));
-      for (const sx of [RL + 4, RR - 4]) { const gr = x.createRadialGradient(sx, y, 0, sx, y, 70); gr.addColorStop(0, "rgba(255,210,122,.16)"); gr.addColorStop(1, "rgba(255,210,122,0)"); x.fillStyle = gr; x.beginPath(); x.ellipse(sx, y, 70, 40, 0, 0, Math.PI * 2); x.fill(); }
+      for (const sx of [RL - 16, RR + 16]) {
+        const gr = x.createRadialGradient(sx, y, 0, sx, y, 80); gr.addColorStop(0, "rgba(255,205,120,.30)"); gr.addColorStop(1, "rgba(255,205,120,0)"); x.fillStyle = gr; x.beginPath(); x.ellipse(sx, y, 80, 54, 0, 0, Math.PI * 2); x.fill();
+        // עמוד תאורה על המדרכה
+        x.fillStyle = "#1f2937"; x.beginPath(); x.arc(sx, y, 4, 0, Math.PI * 2); x.fill(); x.fillStyle = "#fff1c2"; x.beginPath(); x.arc(sx, y, 2.5, 0, Math.PI * 2); x.fill();
+      }
     }
   }
   // איסופים
@@ -252,7 +256,7 @@ function render(x: CanvasRenderingContext2D, g: Game, now: number) {
   if (g.state !== "over" && !blink) drawCar(x, g.player.x, PLAYER_Y, "#1d4aa8", 0, { player: true, tilt: g.player.tilt, night, boost: g.boost > 0, now });
   if (night) { // לילה: האפלה עדינה מחוץ לכביש
     const v = x.createRadialGradient(W / 2, PLAYER_Y - 60, 80, W / 2, PLAYER_Y - 60, 420);
-    v.addColorStop(0, "rgba(8,14,30,0)"); v.addColorStop(1, "rgba(8,14,30,.45)"); x.fillStyle = v; x.fillRect(0, 0, W, H);
+    v.addColorStop(0, "rgba(8,14,30,0)"); v.addColorStop(1, "rgba(8,14,30,.3)"); x.fillStyle = v; x.fillRect(0, 0, W, H);
   }
   // קווי מהירות
   const speedK = Math.max(0, (g.speed - 430) / 300) + (g.boost > 0 ? 0.6 : 0);

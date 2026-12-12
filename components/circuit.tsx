@@ -16,7 +16,7 @@ const THEMES: Theme[] = [
   { grass: ["#88cd74", "#7bbf66"], sand: "#ead9a8", asphalt: "#4a5363", curb: ["#ef4444", "#f8fafc"], tree: ["#2f8f46", "#3a9d52", "#5e9e1d"] },
   { grass: ["#9fd58a", "#93cc7d"], sand: "#f2dfae", asphalt: "#545a64", curb: ["#0ea5e9", "#f8fafc"], tree: ["#2e9a6b", "#3fae7c", "#6cbf4a"] },
   { grass: ["#8fb98a", "#84ad7f"], sand: "#d9d2c3", asphalt: "#4b5260", curb: ["#f97316", "#f8fafc"], tree: ["#1f6f4a", "#257a52", "#2f8a5f"] },
-  { grass: ["#23463a", "#204036"], sand: "#3d4a5c", asphalt: "#3b4150", curb: ["#f59e0b", "#e2e8f0"], tree: ["#1f4d3a", "#22573f", "#2a6247"], night: true },
+  { grass: ["#29503f", "#25493a"], sand: "#46536a", asphalt: "#434a5b", curb: ["#f59e0b", "#e2e8f0"], tree: ["#1f4d3a", "#22573f", "#2a6247"], night: true },
 ];
 
 type Deco = { trees: { x: number; y: number; r: number; k: number }[]; tires: { x: number; y: number }[]; lights: { x: number; y: number }[]; bushes: { x: number; y: number; k: number }[]; boards: { x: number; y: number; a: number; c: number }[]; bounds: { minX: number; minY: number; maxX: number; maxY: number } };
@@ -186,7 +186,7 @@ function render(x: CanvasRenderingContext2D, g: Game, now: number) {
     for (const l of deco.lights) { x.fillStyle = "#334155"; x.beginPath(); x.arc(l.x, l.y, 4.5, 0, Math.PI * 2); x.fill(); x.fillStyle = "#fff1c2"; x.beginPath(); x.arc(l.x, l.y, 2.6, 0, Math.PI * 2); x.fill(); }
   }
   x.restore();
-  if (th.night) { const v = x.createRadialGradient(W / 2, H * 0.62, 90, W / 2, H * 0.62, 420); v.addColorStop(0, "rgba(6,10,24,0)"); v.addColorStop(1, "rgba(6,10,24,.55)"); x.fillStyle = v; x.fillRect(0, 0, W, H); }
+  if (th.night) { const v = x.createRadialGradient(W / 2, H * 0.62, 90, W / 2, H * 0.62, 420); v.addColorStop(0, "rgba(6,10,24,0)"); v.addColorStop(1, "rgba(6,10,24,.34)"); x.fillStyle = v; x.fillRect(0, 0, W, H); }
 
   // לוח מחוונים (עם הצללה עדינה מאחור)
   const scrim = x.createLinearGradient(0, 0, 0, 60); scrim.addColorStop(0, "rgba(11,26,63,.42)"); scrim.addColorStop(1, "rgba(11,26,63,0)"); x.fillStyle = scrim; x.fillRect(0, 0, W, 60);
