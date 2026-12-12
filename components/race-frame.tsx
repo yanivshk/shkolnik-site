@@ -22,6 +22,7 @@ export type RaceAdapter<G> = {
   sound: (s: RaceSound, e: string, g: G) => void;
   engine: (g: G) => { k: number; on: boolean; boost?: boolean };
   padDown: (g: G) => void; padMove: (g: G, dx: number) => void; padUp: (g: G, tapped: boolean) => void;
+  /** גרירה אנכית מנקודת המגע (חיובי = למטה) */ padMoveY?: (g: G, dy: number) => void;
   keyDown: (g: G, key: string) => boolean; keyUp: (g: G, key: string) => void;
   padLabel: string;
   lifeIcon?: ReactNode;
@@ -82,6 +83,7 @@ export function RaceFrame<G>({ a }: { a: RaceAdapter<G> }) {
     a.padDown(game.current);
   }, [a, start, resume]);
   const padMove = useCallback((dx: number) => { touch.current.moved += Math.abs(dx); if (phaseRef.current === "running") a.padMove(game.current, dx); }, [a]);
+  const padMoveY = useCallback((dy: number) => { if (Math.abs(dy) > 6) touch.current.moved += 8; if (phaseRef.current === "running") a.padMoveY?.(game.current, dy); }, [a]);
   const padUp = useCallback(() => { const tapped = performance.now() - touch.current.t < 220 && touch.current.moved < 8; a.padUp(game.current, tapped && phaseRef.current === "running"); }, [a]);
 
   useEffect(() => {
@@ -178,7 +180,7 @@ export function RaceFrame<G>({ a }: { a: RaceAdapter<G> }) {
       </div>
 
       <div className="mt-2.5 flex justify-center">
-        <ShooterPad onDown={padDown} onMove={padMove} onUp={padUp} active={phase === "running"} label={a.padLabel} />
+        <ShooterPad onDown={padDown} onMove={padMove} onMoveY={a.padMoveY ? padMoveY : undefined} onUp={padUp} active={phase === "running"} label={a.padLabel} />
       </div>
     </div>
   );

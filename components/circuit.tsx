@@ -194,7 +194,7 @@ function render(x: CanvasRenderingContext2D, g: Game, now: number) {
   pill(x, W / 2 - 44, 10, 88, 32); txt(x, `מקום ${g.pos}/4`, W / 2, 31, 15, g.pos === 1 ? "#ffd23f" : "#fff");
   pill(x, W - 102, 10, 92, 32); txt(x, fmt(g.raceT), W - 56, 31, 15);
   // מהירות
-  pill(x, W - 98, H - 44, 88, 34); txt(x, String(Math.round(me.speed * 0.9)), W - 72, H - 21, 18); txt(x, 'קמ"ש', W - 32, H - 22, 12, "rgba(255,255,255,.85)");
+  pill(x, W - 98, H - 44, 88, 34); txt(x, String(Math.round(me.speed * 1.15)), W - 72, H - 21, 18); txt(x, 'קמ"ש', W - 32, H - 22, 12, "rgba(255,255,255,.85)");
   // מפה קטנה
   const b = deco.bounds, mw = 96, mh = 80, sc = Math.min((mw - 14) / (b.maxX - b.minX), (mh - 14) / (b.maxY - b.minY));
   x.globalAlpha = 0.85; pill(x, 10, H - 10 - mh, mw, mh); x.globalAlpha = 1;
@@ -244,7 +244,8 @@ const adapter: RaceAdapter<Game> = {
   },
   engine: (g) => ({ k: Math.min(1, player(g).speed / 250), on: g.state !== "over" }),
   padDown: (g) => { steerOff = 0; g.input.throttle = true; g.input.steer = 0; },
-  padMove: (g, dx) => { steerOff = Math.max(-70, Math.min(70, steerOff + dx)); g.input.steer = Math.max(-1, Math.min(1, steerOff / 55)); },
+  // היגוי הדרגתי: תזוזה קטנה = פנייה עדינה (עקומה), ורק גרירה גדולה פונה חזק
+  padMove: (g, dx) => { steerOff = Math.max(-120, Math.min(120, steerOff + dx)); const k = Math.min(1, Math.abs(steerOff) / 120); g.input.steer = Math.sign(steerOff) * k ** 1.5; },
   padUp: (g) => { steerOff = 0; g.input.throttle = false; g.input.steer = 0; },
   keyDown: (g, k) => { if (k === "ArrowLeft") keys.l = true; else if (k === "ArrowRight") keys.r = true; else if (k === "ArrowUp" || k === " ") keys.up = true; applyKeys(g); return true; },
   keyUp: (g, k) => { if (k === "ArrowLeft") keys.l = false; else if (k === "ArrowRight") keys.r = false; else if (k === "ArrowUp" || k === " ") keys.up = false; applyKeys(g); },

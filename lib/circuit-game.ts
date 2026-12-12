@@ -10,7 +10,7 @@ export const H = 560;
 export const HALF = 70; // חצי רוחב המסלול
 export const LAPS = 3;
 export const SAVE_VERSION = 1;
-const VMAX = 250;
+const VMAX = 195; // מהירות מרבית מתונה — נוח לשלוט בטלפון
 
 export type Pt = { x: number; y: number };
 export type TrackDef = { name: string; ctrl: [number, number][]; theme: number };
@@ -128,11 +128,11 @@ function drive(g: Game, tr: Track, c: Car, throttle: boolean, steer: number, dt:
   if (offroad && c.speed > vmax) c.speed -= 300 * dt;
   c.speed = Math.max(0, Math.min(c.speed, VMAX * 1.05));
   const grip = Math.min(1, c.speed / 90);
-  c.ang += steer * 2.6 * grip * (1 - 0.3 * c.speed / VMAX) * dt;
+  c.ang += steer * 2.1 * grip * (1 - 0.3 * c.speed / VMAX) * dt;
   // עזרת היגוי עדינה לשחקן: כשלא מסובבים — המכונית מתיישרת לכיוון המסלול (נוח בטלפון)
-  if (!c.ai && Math.abs(steer) < 0.15 && c.speed > 30) {
+  if (!c.ai && Math.abs(steer) < 0.3 && c.speed > 30) {
     let d = dirAt(tr, c.idx + 3) - c.ang; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
-    c.ang += d * Math.min(1, 1.6 * dt);
+    c.ang += d * Math.min(1, 2.6 * (1 - Math.abs(steer) / 0.3) * dt);
   }
   // החלקה ויזואלית: הגוף "נזרק" בסיבובים חדים במהירות
   const targetSlip = -steer * 0.42 * Math.min(1, c.speed / VMAX) ** 1.5;

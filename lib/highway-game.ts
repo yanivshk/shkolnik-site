@@ -33,6 +33,7 @@ export type Game = {
   score: number; coins: number;
   lives: number;
   player: { x: number; move: number; tilt: number };
+  brake: number; // 0..1 — גרירה למטה מאטה, 1 = עצירה
   cars: Car[]; nextId: number; spawnIn: number;
   pickups: Pickup[]; coinIn: number;
   nitro: number; // 0..1 — המד
@@ -50,7 +51,7 @@ export function newGame(): Game {
   return {
     v: SAVE_VERSION, t: 0, state: "ready", stateT: 0, dist: 0, speed: 0, score: 0, coins: 0, lives: 3,
     player: { x: lane(1), move: 0, tilt: 0 }, cars: [], nextId: 0, spawnIn: 0.8, pickups: [], coinIn: 0.4,
-    nitro: 0.35, boost: 0, combo: 0, comboT: 0, invuln: 0, pops: [], zone: 0, scroll: 0,
+    brake: 0, nitro: 0.35, boost: 0, combo: 0, comboT: 0, invuln: 0, pops: [], zone: 0, scroll: 0,
   };
 }
 
@@ -110,8 +111,10 @@ export function step(g: Game, dt: number, rnd: () => number = Math.random): Even
   p.tilt *= Math.pow(0.02, dt);
 
   // מהירות: מאיצים לשיוט, ניטרו מוסיף 60%, אחרי תאונה — האטה
-  const target = g.state === "crash" ? cruise(g) * 0.35 : cruise(g) * (g.boost > 0 ? 1.6 : 1);
-  g.speed += (target - g.speed) * Math.min(1, dt * (g.boost > 0 ? 3 : 1.4));
+  const brake = g.boost > 0 ? 0 : Math.max(0, Math.min(1, g.brake ?? 0));
+  const target = g.state === "crash" ? cruise(g) * 0.35 : cruise(g) * (g.boost > 0 ? 1.6 : 1) * (1 - brake);
+  g.speed += (target - g.speed) * Math.min(1, dt * (g.boost > 0 ? 3 : brake > 0 ? 2.6 : 1.4));
+  if (brake >= 1 && g.speed < 4) g.speed = 0;
   if (g.boost >= NITRO_TIME) ev.push("nitro"); // הניטרו הופעל עכשיו
   g.boost = Math.max(0, g.boost - dt);
   g.invuln = Math.max(0, g.invuln - dt);
@@ -191,7 +194,7 @@ export function deserialize(s: string | null): Game | null {
   try {
     const o = JSON.parse(s);
     if (o?.v !== SAVE_VERSION || !Array.isArray(o.cars) || !Number.isFinite(o.score) || !(o.lives > 0) || o.state === "over") return null;
-    o.player.move = 0;
+    o.player.move = 0; o.brake = 0;
     return o as Game;
   } catch { return null; }
 }

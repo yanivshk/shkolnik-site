@@ -97,9 +97,10 @@ function Ico({ d, className }: { d: string; className: string }) {
 }
 
 /** כפתור תפריט (☰) שפותח מסך אריחים מלא: כל הדפים לפי נושא, הדף הנוכחי מסומן. יציאה: "לעמוד הבית", כפתור הבית, Escape או מעבר לדף */
-export function SiteMenu({ large = false, edgeHandle = false }: {
-  /** כפתור גדול ובולט יותר (עמוד הבית) */ large?: boolean;
-  /** ידית משיכה בצד שמאל: גוררים ימינה והתפריט נפתח יחד עם האצבע (עמוד הבית) */ edgeHandle?: boolean;
+export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
+  /** כפתור גדול ובולט יותר */ large?: boolean;
+  /** ידית משיכה ("תריס") בצד שמאל: גוררים ימינה והתפריט נפתח יחד עם האצבע — פעילה כברירת מחדל בכל העמודים */ edgeHandle?: boolean;
+  /** כפתור התפריט בשורה העליונה (בעמוד הבית — בלי כפתור, רק התריס) */ button?: boolean;
 } = {}) {
   const [open, setOpen] = useState(false);
   // shown: מצב הכניסה/יציאה של האנימציה (התפריט נשאר מורכב בזמן היציאה)
@@ -251,7 +252,7 @@ export function SiteMenu({ large = false, edgeHandle = false }: {
 
   return (
     <>
-      <button
+      {button && <button
         type="button"
         onClick={openMenu}
         aria-label="פתיחת תפריט"
@@ -259,7 +260,7 @@ export function SiteMenu({ large = false, edgeHandle = false }: {
         className={`menu-btn grid place-items-center rounded-xl border bg-white/70 text-royal ${large ? "h-11 w-11 border-royal/20 shadow-[0_6px_16px_-8px_rgba(19,48,110,.55)]" : "h-9 w-9 border-line"}`}
       >
         <svg viewBox="0 0 24 24" className={large ? "h-6 w-6" : "h-5 w-5"} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 7h16M4 12h16M4 17h16" /></svg>
-      </button>
+      </button>}
 
       {mounted && ((edgeHandle && !open) || dragging) && createPortal(<div ref={backdrop} className="menu-backdrop" aria-hidden />, document.body)}
       {edgeHandle && mounted && (!open || (dragging && dragMode === "open")) && createPortal(
