@@ -3,7 +3,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ALIEN_H, ALIEN_W, COLS, PLAYER_Y, ROWS, THEMES, W, aliveCount, alienX, alienY, fire, movePlayerBy, newGame, setupLevel, step, stepInterval, themeOf } from "../lib/space-game.ts";
+import { ALIEN_H, ALIEN_W, BOSS_Y, COLS, PLAYER_Y, ROWS, SHIELD_Y, THEMES, W, aliveCount, alienX, alienY, bossHp, fire, movePlayerBy, newGame, raiderPos, setupLevel, stageOf, step, stepInterval, themeOf } from "../lib/space-game.ts";
 
 const play = (g: ReturnType<typeof newGame>) => { while (g.state === "ready") step(g, 1 / 120); };
 
@@ -51,8 +51,8 @@ test("מחסה עוצר ירייה ונשחק", () => {
   g.player.x = 50; // מתחת למחסה הראשון
   const before = g.shields.flat(2).filter(Boolean).length;
   fire(g);
-  for (let i = 0; i < 60 && g.shot; i++) step(g, 1 / 120, () => 0.99);
-  assert.equal(g.shot, null);
+  for (let i = 0; i < 60 && g.shots.length; i++) step(g, 1 / 120, () => 0.99);
+  assert.equal(g.shots.length, 0);
   assert.ok(g.shields.flat(2).filter(Boolean).length < before);
 });
 
@@ -74,7 +74,7 @@ test("ניקוי כל החייזרים מעביר שלב", () => {
   assert.ok(ev.includes("level"));
   for (let i = 0; i < 300; i++) step(g, 1 / 120);
   assert.equal(g.level, 2);
-  assert.equal(aliveCount(g), ROWS * COLS);
+  assert.equal(aliveCount(g), THEMES[themeOf(2)].mask.join("").split("#").length - 1);
 });
 
 test("חייזרים שמגיעים לתותח — המשחק נגמר", () => {
@@ -100,9 +100,10 @@ test("סימולציה אקראית ארוכה בלי קריסה, והחייזר
   }
 });
 
-test("עולם חדש כל שני שלבים: מבנה, שריון וגל", () => {
-  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9].map(themeOf), [0, 0, 1, 1, 2, 2, 3, 3, 0]);
-  for (let lv = 1; lv <= 8; lv++) {
+test("עולם חדש בכל שלב פלישה: מבנה, שריון וגל", () => {
+  assert.deepEqual([1, 2, 5, 6, 9].map(themeOf), [0, 1, 2, 3, 0]);
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].map(stageOf), ["normal", "normal", "bonus", "boss", "normal", "normal", "bonus", "boss"]);
+  for (const lv of [1, 2, 5, 6]) {
     const g = newGame(); g.level = lv; setupLevel(g);
     const th = THEMES[g.theme];
     assert.equal(aliveCount(g), th.mask.join("").split("#").length - 1, `שלב ${lv}`);
@@ -113,7 +114,7 @@ test("עולם חדש כל שני שלבים: מבנה, שריון וגל", () =
 });
 
 test("חייזר משוריין צריך שתי פגיעות", () => {
-  const g = newGame(); g.level = 3; setupLevel(g); play(g);
+  const g = newGame(); g.level = 2; setupLevel(g); play(g);
   for (const s of g.shields) for (const row of s) row.fill(false);
   for (const a of g.aliens) if (a.r !== 0) a.alive = false;
   const target = g.aliens.find((a) => a.alive && a.r === 0)!;
@@ -121,7 +122,7 @@ test("חייזר משוריין צריך שתי פגיעות", () => {
   const shootAt = () => {
     g.player.x = alienX(g, target) + ALIEN_W / 2; fire(g);
     const out: string[] = [];
-    for (let i = 0; i < 240 && g.shot; i++) { g.bombs = []; g.stepClock = -99; out.push(...step(g, 1 / 120, () => 0.99)); g.player.x = alienX(g, target) + ALIEN_W / 2; }
+    for (let i = 0; i < 240 && g.shots.length; i++) { g.bombs = []; g.stepClock = -99; out.push(...step(g, 1 / 120, () => 0.99)); g.player.x = alienX(g, target) + ALIEN_W / 2; }
     return out;
   };
   let ev = shootAt();
@@ -133,7 +134,7 @@ test("חייזר משוריין צריך שתי פגיעות", () => {
 
 test("סימולציה בכל העולמות בלי קריסה", () => {
   let seed = 3; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  for (let lv = 1; lv <= 8; lv++) {
+  for (let lv = 1; lv <= 12; lv++) {
     const g = newGame(); g.level = lv; setupLevel(g);
     for (let i = 0; i < 120 * 60 && g.state !== "over"; i++) {
       if (rnd() < 0.05) g.player.move = ([-1, 0, 1] as const)[Math.floor(rnd() * 3)];
@@ -142,4 +143,80 @@ test("סימולציה בכל העולמות בלי קריסה", () => {
       for (const a of g.aliens) if (a.alive) assert.ok(alienX(g, a) >= 0 && alienX(g, a) + ALIEN_W <= W);
     }
   }
+});
+
+test("חייזרים מתנתקים וצוללים משלב 2, ופגיעה בצולל שווה פי 3", () => {
+  const g = newGame(); g.level = 2; setupLevel(g); play(g);
+  let dove = false;
+  for (let i = 0; i < 120 * 12 && !dove; i++) { g.bombs = []; dove = step(g, 1 / 120, () => 0.3).includes("dive"); }
+  assert.ok(dove); assert.equal(g.divers.length, 1);
+  const d = g.divers[0];
+  for (const s of g.shields) for (const row of s) row.fill(false);
+  g.shots = [{ x: d.x, y: d.y + 2, vx: 0, vy: 0, pierce: 0 }];
+  const before = g.score;
+  assert.ok(step(g, 1 / 120, () => 0.99).includes("hit"));
+  assert.equal(g.score - before, 3 * [30, 20, 10][d.kind]);
+});
+
+test("קפסולות: ירי כפול, לייזר חודר, תיקון מחסות ומגן", () => {
+  const g = newGame(); play(g);
+  g.drops = [{ x: g.player.x, y: PLAYER_Y, type: "double" }];
+  assert.ok(step(g, 1 / 120, () => 0.99).includes("powerup"));
+  assert.equal(g.weapon, "double");
+  g.shots = []; assert.ok(fire(g)); assert.equal(g.shots.length, 2);
+  // לייזר: עובר דרך כמה חייזרים באותה עמודה
+  for (const s of g.shields) for (const row of s) row.fill(false);
+  g.weapon = "laser"; g.weaponT = 10; g.shots = []; g.bombs = []; g.stepClock = -99;
+  const col = g.aliens.filter((a) => a.c === 3);
+  g.player.x = alienX(g, col[0]) + ALIEN_W / 2;
+  fire(g);
+  for (let i = 0; i < 200 && g.shots.length; i++) { g.stepClock = -99; g.bombs = []; g.diveClock = -99; step(g, 1 / 120, () => 0.99); }
+  assert.equal(col.filter((a) => !a.alive).length, 4, "לייזר חודר 3 + הפגיעה האחרונה");
+  // תיקון
+  g.drops = [{ x: g.player.x, y: PLAYER_Y, type: "repair" }];
+  step(g, 1 / 120, () => 0.99);
+  assert.ok(g.shields.every((s) => s.flat().filter(Boolean).length > 60));
+  // מגן
+  g.shield = true; g.bombs = [{ x: g.player.x, y: PLAYER_Y - 4, wiggle: 0 }];
+  const ev = step(g, 1 / 120, () => 0.99);
+  assert.ok(ev.includes("shield-break")); assert.equal(g.lives, 3);
+});
+
+test("מטר חלליות: בלי פצצות, 30 חלליות, פגיעה בכולן = בונוס 5,000", () => {
+  const g = newGame(); g.level = 3; setupLevel(g);
+  assert.equal(g.stage, "bonus"); assert.equal(aliveCount(g), 0); assert.equal(g.raiders.length, 30);
+  for (const r of g.raiders) for (let t = r.t0; t < r.t0 + 5.2; t += 0.1) { const pos = raiderPos(r, t)!; assert.ok(pos.y < SHIELD_Y, "לא נכנסות למחסות"); }
+  play(g);
+  let bombs = 0;
+  for (let i = 0; i < 120 * 40 && g.state === "play"; i++) {
+    for (const r of g.raiders) if (r.state === "fly" && r.y > 4 && r.x > 4 && r.x < W - 4) g.shots.push({ x: r.x, y: r.y, vx: 0, vy: 0, pierce: 0 });
+    step(g, 1 / 120, () => 0.5); bombs += g.bombs.length;
+  }
+  assert.equal(bombs, 0);
+  assert.equal(g.state, "bonus-result");
+  assert.equal(g.bonusHits, 30);
+  assert.ok(g.score >= 3000 + 5000);
+});
+
+test("ספינת-אם: מגיעה, יורה וקרן לייזר שורפת מחסות; צריך הרבה פגיעות", () => {
+  const g = newGame(); g.level = 4; setupLevel(g); g.lives = 99; play(g);
+  assert.ok(g.boss); assert.equal(g.boss!.hp, bossHp(4));
+  const ev: string[] = [];
+  const shieldsBefore = g.shields.flat(2).filter(Boolean).length;
+  for (let i = 0; i < 120 * 14; i++) { ev.push(...step(g, 1 / 120, () => 0.5)); if (g.state === "hit") { g.state = "play"; } }
+  assert.ok(ev.includes("boss-start")); assert.ok(ev.includes("beam-charge")); assert.ok(ev.includes("beam"));
+  assert.ok(g.shields.flat(2).filter(Boolean).length < shieldsBefore);
+  for (const a of g.aliens) a.alive = false;
+  g.divers = [];
+  let hits = 0, down = false;
+  for (let i = 0; i < 3000 && !down; i++) {
+    const b = g.boss!;
+    g.shots = [{ x: b.x, y: BOSS_Y, vx: 0, vy: 0, pierce: 0 }];
+    const e = step(g, 1 / 120, () => 0.5);
+    if (e.includes("boss-hit")) hits++;
+    down = e.includes("boss-down");
+    g.bombs = []; g.beam = null; if (g.state === "hit") g.state = "play";
+  }
+  assert.ok(down); assert.equal(hits, bossHp(4) - 1);
+  step(g, 1 / 120); assert.equal(g.state, "cleared");
 });

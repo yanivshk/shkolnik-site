@@ -5,8 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { TouchSurface } from "@/components/touch-surface";
 import { NewRecordForm, RecordHud, beatsRecord, useSiteRecord } from "@/components/game-record";
 import {
-  ALIEN_H, ALIEN_W, H, PLAYER_W, PLAYER_Y, SHIELD_CELL, SHIELD_Y, W,
-  THEMES, alienX, alienY, movePlayerBy, newGame, shieldX, step, themeOf, type Event, type Game,
+  ALIEN_H, ALIEN_W, BOSS_H, BOSS_W, H, PLAYER_W, PLAYER_Y, SAVE_VERSION, SHIELD_CELL, SHIELD_Y, W, WEAPON_TIME,
+  THEMES, alienX, alienY, movePlayerBy, newGame, shieldX, step, type Event, type Game, type Power,
 } from "@/lib/space-game";
 
 /**
@@ -53,61 +53,137 @@ function drawSprite(ctx: CanvasRenderingContext2D, rows: string[], x: number, y:
   rows.forEach((row, r) => { for (let c = 0; c < row.length; c++) if (row[c] === "#") ctx.fillRect(Math.round(x) + c, Math.round(y) + r, 1, 1); });
 }
 
+/** ספינת-האם: חצי שמאלי שמשוכפל במראה (20×9, מצוירת פי 2) */
+const BOSS_HALF = ["......####", "...#######", "..##oo####", ".####oo###", "##########", "#.##**####", "##########", ".#..#..#..", "#..#...#.."];
+const BOSS = BOSS_HALF.map((r) => r + [...r].reverse().join(""));
+/** קפסולות שדרוג: צבע + אייקון 5×5 + שם */
+const POWER_LOOK: Record<Power, { color: string; icon: string[]; name: string }> = {
+  double: { color: "#38bdf8", icon: [".#.#.", ".#.#.", ".#.#.", ".#.#.", "....."], name: "ירי כפול" },
+  laser: { color: "#f472b6", icon: ["..#..", "..#..", "..#..", "..#..", "..#.."], name: "לייזר חודר" },
+  rapid: { color: "#fb923c", icon: ["..#..", ".#.#.", "#...#", "..#..", ".#.#."], name: "ירי מהיר" },
+  repair: { color: "#4ade80", icon: ["..#..", "..#..", "#####", "..#..", "..#.."], name: "תיקון" },
+  shield: { color: "#22d3ee", icon: [".###.", "#...#", "#...#", "#...#", ".###."], name: "מגן" },
+};
+
+function drawPix(ctx: CanvasRenderingContext2D, rows: string[], x: number, y: number, color: string, accent: string, core: string) {
+  rows.forEach((row, r) => { for (let c = 0; c < row.length; c++) { const ch = row[c]; if (ch === ".") continue; ctx.fillStyle = ch === "o" ? accent : ch === "*" ? core : color; ctx.fillRect(Math.round(x) + c, Math.round(y) + r, 1, 1); } });
+}
+
 /* כוכבים ברקע — קבועים */
 const STARS = Array.from({ length: 46 }, (_, i) => ({ x: (i * 97.3) % W, y: (i * 53.7 + 11) % H, s: i % 3 }));
 
 function render(ctx: CanvasRenderingContext2D, g: Game, now: number) {
   ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
   const pal = PALETTE[g.theme ?? 0] ?? PALETTE[0];
-  ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
-  for (const s of STARS) { ctx.fillStyle = `rgba(255,255,255,${0.18 + 0.25 * Math.abs(Math.sin(now * (0.6 + s.s * 0.4) + s.x))})`; ctx.fillRect(Math.round(s.x), Math.round(s.y), 1, 1); }
-  // קו קרקע
+  ctx.fillStyle = g.stage === "boss" ? "#22081c" : g.stage === "bonus" ? "#081c33" : pal.bg; ctx.fillRect(0, 0, W, H);
+  const warp = g.stage === "bonus" ? 30 : 0;
+  for (const s of STARS) { ctx.fillStyle = `rgba(255,255,255,${0.18 + 0.25 * Math.abs(Math.sin(now * (0.6 + s.s * 0.4) + s.x))})`; ctx.fillRect(Math.round(s.x), Math.round((s.y + now * warp * (1 + s.s)) % H), 1, warp ? 2 : 1); }
   ctx.fillStyle = "rgba(79,127,214,.55)"; ctx.fillRect(0, H - 8, W, 1);
 
   // מחסות
   ctx.fillStyle = pal.shield;
   g.shields.forEach((s, i) => s.forEach((row, r) => row.forEach((on, c) => { if (on) ctx.fillRect(shieldX(i) + c * SHIELD_CELL, SHIELD_Y + r * SHIELD_CELL, SHIELD_CELL, SHIELD_CELL); })));
 
+  // קרן הלייזר של ספינת-האם: קו אזהרה מהבהב ואז קרן
+  if (g.beam && g.boss) {
+    const top = g.boss.y + BOSS_H / 2;
+    if (g.beam.t < 0.9) { if (Math.floor(now * 14) % 2) { ctx.fillStyle = "rgba(244,63,94,.55)"; ctx.fillRect(Math.round(g.beam.x), top, 1, H - top); } }
+    else { ctx.fillStyle = "rgba(244,63,94,.85)"; ctx.fillRect(Math.round(g.beam.x) - 3, top, 7, H - top); ctx.fillStyle = "#fff1f2"; ctx.fillRect(Math.round(g.beam.x) - 1, top, 3, H - top); }
+  }
+
+  // ספינת-האם + מד חיים
+  const b = g.boss;
+  if (b && b.hp > 0 && b.y > -BOSS_H) {
+    ctx.save(); ctx.translate(Math.round(b.x - BOSS_W / 2), Math.round(b.y - BOSS_H / 2)); ctx.scale(2, 2);
+    const flash = b.flash > 0;
+    drawPix(ctx, BOSS, 0, 0, flash ? "#fff" : b.hp < b.max / 2 ? "#fb7185" : "#c084fc", flash ? "#fff" : "#22d3ee", g.beam && g.beam.t < 0.9 ? "#fff" : Math.sin(now * 9) > 0 ? "#f43f5e" : "#fde047");
+    ctx.restore();
+    const bw = 120, bx = (W - bw) / 2;
+    ctx.fillStyle = "rgba(255,255,255,.18)"; ctx.fillRect(bx, 6, bw, 4);
+    ctx.fillStyle = b.hp < b.max / 3 ? "#f43f5e" : b.hp < b.max / 2 ? "#fb923c" : "#4ade80"; ctx.fillRect(bx, 6, (bw * b.hp) / b.max, 4);
+  }
+
   // חייזרים
   for (const a of g.aliens) {
     if (!a.alive) continue;
     const x = alienX(g, a), y = alienY(g, a);
     drawSprite(ctx, SPRITES[a.kind][g.frame], x, y, ALIEN_COLORS[a.kind]);
-    // שריון: קסדת זהב מעל חייזר שצריך שתי פגיעות
     if ((a.hp ?? 1) > 1) { ctx.fillStyle = "#ffd23f"; ctx.fillRect(Math.round(x) + 2, Math.round(y) - 2, ALIEN_W - 4, 1); ctx.fillRect(Math.round(x) + 4, Math.round(y) - 3, ALIEN_W - 8, 1); }
   }
+  // צוללים (עם שובל)
+  for (const d of g.divers) {
+    ctx.fillStyle = "rgba(255,255,255,.25)"; ctx.fillRect(Math.round(d.x) - 1, Math.round(d.y) - 10, 2, 6);
+    drawSprite(ctx, SPRITES[d.kind][Math.floor(now * 8) % 2 as 0 | 1], d.x - ALIEN_W / 2, d.y - ALIEN_H / 2, ALIEN_COLORS[d.kind]);
+  }
+  // מטר חלליות
+  for (const r of g.raiders) if (r.state === "fly") drawSprite(ctx, UFO, r.x - 8, r.y - 2, ["#f87171", "#fbbf24", "#a78bfa", "#34d399"][r.pattern % 4]);
 
-  // חללית בונוס
   if (g.ufo) drawSprite(ctx, UFO, g.ufo.x - 8, 18, Math.floor(now * 6) % 2 ? "#f87171" : "#fb923c");
 
-  // תותח (מהבהב רגע אחרי פגיעה)
+  // קפסולות
+  for (const d of g.drops) {
+    const look = POWER_LOOK[d.type];
+    ctx.globalAlpha = 0.75 + 0.25 * Math.sin(now * 12);
+    ctx.fillStyle = look.color; ctx.fillRect(Math.round(d.x) - 5, Math.round(d.y) - 4, 11, 9);
+    ctx.fillStyle = "#0b1a3f"; ctx.fillRect(Math.round(d.x) - 4, Math.round(d.y) - 3, 9, 7);
+    ctx.globalAlpha = 1;
+    drawPix(ctx, look.icon, d.x - 2, d.y - 2, look.color, look.color, look.color);
+  }
+
+  // תותח (מהבהב רגע אחרי פגיעה) + מגן
   const blink = g.state === "hit" && Math.floor(now * 10) % 2 === 0;
   if (g.state !== "over" && !blink) {
     drawSprite(ctx, SHIP, g.player.x - PLAYER_W / 2, PLAYER_Y - 4, "#5b8def");
-    ctx.fillStyle = "#ffd23f"; ctx.fillRect(Math.round(g.player.x) - 1, PLAYER_Y + 1, 2, 2);
+    ctx.fillStyle = g.weapon === "single" ? "#ffd23f" : POWER_LOOK[g.weapon].color; ctx.fillRect(Math.round(g.player.x) - 1, PLAYER_Y + 1, 2, 2);
+    if (g.weapon === "double") { ctx.fillRect(Math.round(g.player.x) - 6, PLAYER_Y - 4, 1, 3); ctx.fillRect(Math.round(g.player.x) + 5, PLAYER_Y - 4, 1, 3); }
+    if (g.shield) { ctx.strokeStyle = `rgba(34,211,238,${0.55 + 0.3 * Math.sin(now * 6)})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(g.player.x, PLAYER_Y, 11, 8, 0, 0, Math.PI * 2); ctx.stroke(); }
   }
 
   // יריות ופצצות
-  if (g.shot) { ctx.fillStyle = "#fff7c2"; ctx.fillRect(Math.round(g.shot.x) - 0.5, Math.round(g.shot.y), 1.5, 5); }
-  ctx.fillStyle = "#fda4af";
-  for (const b of g.bombs) { const wob = Math.sin(now * 18 + b.wiggle) > 0 ? 1 : 0; ctx.fillRect(Math.round(b.x) - 1 + wob, Math.round(b.y), 1, 2); ctx.fillRect(Math.round(b.x) - wob, Math.round(b.y) + 2, 1, 2); }
-
-  // פיצוצים וניקוד בונוס
-  for (const bl of g.blasts) {
-    if (bl.text) { ctx.fillStyle = "#ffd23f"; ctx.font = "bold 8px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.fillText(bl.text, bl.x, bl.y + 3); continue; }
-    ctx.fillStyle = "#fff1a8";
-    for (let k = 0; k < 8; k++) { const ang = (k / 8) * Math.PI * 2 + now; ctx.fillRect(Math.round(bl.x + Math.cos(ang) * 5), Math.round(bl.y + Math.sin(ang) * 4), 1, 1); }
+  for (const s of g.shots) {
+    if (g.weapon === "laser") { ctx.fillStyle = "#f9a8d4"; ctx.fillRect(Math.round(s.x) - 1, Math.round(s.y), 2, 9); ctx.fillStyle = "#fff"; ctx.fillRect(Math.round(s.x) - 0.5, Math.round(s.y), 1, 9); }
+    else { ctx.fillStyle = g.weapon === "rapid" ? "#fdba74" : "#fff7c2"; ctx.fillRect(Math.round(s.x) - 0.5, Math.round(s.y), 1.5, 5); }
+  }
+  for (const bm of g.bombs) {
+    if (bm.type === "fast") { ctx.fillStyle = "#fde047"; ctx.fillRect(Math.round(bm.x) - 1, Math.round(bm.y), 2, 5); continue; }
+    if (bm.type === "zig") { ctx.fillStyle = "#c4b5fd"; ctx.fillRect(Math.round(bm.x) - 1, Math.round(bm.y), 3, 3); ctx.fillStyle = "#fff"; ctx.fillRect(Math.round(bm.x), Math.round(bm.y) + 1, 1, 1); continue; }
+    ctx.fillStyle = "#fda4af";
+    const wob = Math.sin(now * 18 + bm.wiggle) > 0 ? 1 : 0; ctx.fillRect(Math.round(bm.x) - 1 + wob, Math.round(bm.y), 1, 2); ctx.fillRect(Math.round(bm.x) - wob, Math.round(bm.y) + 2, 1, 2);
   }
 
-  if (g.state === "ready" || g.state === "cleared") {
-    ctx.fillStyle = "#ffd23f"; ctx.font = "bold 12px system-ui, sans-serif"; ctx.textAlign = "center";
-    const fresh = g.level > 1 && g.level % 2 === 1;
-    ctx.fillText(g.state === "ready" ? (fresh ? `שלב ${g.level}: ${THEMES[g.theme ?? 0].name}!` : `שלב ${g.level} — היכונו!`) : "כל הכבוד!", W / 2, SHIELD_Y - 16);
-    if (g.state === "ready" && fresh) {
-      ctx.font = "bold 8px system-ui, sans-serif"; ctx.fillStyle = "rgba(255,255,255,.8)";
-      const tip = (THEMES[g.theme ?? 0].armorRow >= 0 ? "לחייזרים עם קסדה צריך שתי פגיעות" : THEMES[g.theme ?? 0].wave ? "המערך מתנדנד והפצצות מהירות יותר" : "");
-      if (tip) ctx.fillText(tip, W / 2, SHIELD_Y - 4);
+  // פיצוצים וניקוד צף
+  for (const bl of g.blasts) {
+    if (bl.text) { ctx.fillStyle = "#ffd23f"; ctx.font = "bold 8px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.fillText(bl.text, bl.x, bl.y + 3); continue; }
+    ctx.fillStyle = bl.big ? "#fb7185" : "#fff1a8";
+    const rad = bl.big ? 9 : 5;
+    for (let k = 0; k < 8; k++) { const ang = (k / 8) * Math.PI * 2 + now; ctx.fillRect(Math.round(bl.x + Math.cos(ang) * rad), Math.round(bl.y + Math.sin(ang) * rad * 0.8), bl.big ? 2 : 1, bl.big ? 2 : 1); }
+  }
+
+  // נשק פעיל + זמן שנותר
+  if (g.weapon !== "single" && g.state === "play") {
+    const look = POWER_LOOK[g.weapon];
+    ctx.fillStyle = "rgba(255,255,255,.15)"; ctx.fillRect(W - 46, H - 5, 40, 2);
+    ctx.fillStyle = look.color; ctx.fillRect(W - 46, H - 5, (40 * g.weaponT) / WEAPON_TIME, 2);
+    ctx.textAlign = "right"; ctx.font = "bold 7px system-ui, sans-serif"; ctx.fillText(look.name, W - 6, H - 9);
+  }
+
+  ctx.textAlign = "center";
+  const say = (t: string, y: number, size = 12, color = "#ffd23f") => { ctx.fillStyle = color; ctx.font = `bold ${size}px system-ui, sans-serif`; ctx.fillText(t, W / 2, y); };
+  if (g.state === "ready") {
+    if (g.stage === "bonus") { say("מטר חלליות!", SHIELD_Y - 30); say("פגעו בכמה שיותר — הן לא יורות", SHIELD_Y - 16, 8, "rgba(255,255,255,.85)"); }
+    else if (g.stage === "boss") { say(`שלב ${g.level}`, SHIELD_Y - 30); say("ספינת-האם מתקרבת! היזהרו מהקרן", SHIELD_Y - 16, 8, "#fb7185"); }
+    else {
+      say(`שלב ${g.level}: ${THEMES[g.theme ?? 0].name}`, SHIELD_Y - 30);
+      const th = THEMES[g.theme ?? 0];
+      const tip = th.armorRow >= 0 ? "לחייזרים עם קסדה צריך שתי פגיעות" : th.wave ? "המערך מתנדנד והפצצות מהירות יותר" : g.level >= 2 ? "חייזרים מתנתקים וצוללים — פגיעה בהם שווה פי 3" : "";
+      if (tip) say(tip, SHIELD_Y - 16, 8, "rgba(255,255,255,.85)");
     }
+  }
+  if (g.state === "cleared") say(g.stage === "boss" ? "ספינת-האם הושמדה!" : "כל הכבוד!", SHIELD_Y - 20);
+  if (g.state === "bonus-result") {
+    const perfect = g.bonusHits === g.raiders.length;
+    say(`פגעתם ב-${g.bonusHits} מתוך ${g.raiders.length}`, SHIELD_Y - 34);
+    say(perfect ? "מושלם! +5,000" : `${(g.bonusHits * 100).toLocaleString("he-IL")} נקודות`, SHIELD_Y - 18, perfect ? 13 : 10, perfect ? "#fde68a" : "#fff");
   }
 }
 
@@ -169,6 +245,18 @@ class Sound {
   extra() { this.tune([[84, 1], [88, 1], [91, 1], [96, 2]], 0.06, 0.06); }
   over() { this.tune([[67, 2], [64, 2], [60, 2], [55, 4]], 0.13, 0.06); }
   start() { this.tune([[72, 1], [79, 1], [76, 1], [84, 1], [79, 1], [88, 2], [86, 1], [84, 3]], 0.1, 0.06); this.tune([[48, 4], [43, 4], [48, 4]], 0.1, 0.06, 0, 0.5); }
+  powerup() { this.tune([[79, 1], [83, 1], [86, 1], [91, 1], [95, 2]], 0.045, 0.06); }
+  shieldBreak() { this.tone(1800, 0.25, 0.04, 400, 0, "triangle"); this.pluck(this.midi(93), 0.05, 0.05, 0.2); }
+  dive() { this.tone(1100, 0.5, 0.022, 420); }
+  bonusStart() { this.tune([[79, 1], [83, 1], [86, 1], [91, 1], [86, 1], [91, 1], [95, 2]], 0.075, 0.055); }
+  bonusEnd() { this.tune([[86, 1], [83, 1], [86, 2]], 0.09, 0.06); }
+  perfect() { this.tune([[84, 1], [88, 1], [91, 1], [96, 2], [0, 1], [91, 1], [96, 4]], 0.1, 0.07); this.tune([[48, 4], [55, 4], [60, 4]], 0.1, 0.07, 0, 0.7); }
+  bossStart() { this.tune([[45, 2], [44, 2], [45, 2], [41, 4]], 0.16, 0.08, 0, 0.6); this.tone(110, 1.4, 0.03, 55, 0, "triangle"); }
+  bossHit() { this.tone(1300, 0.04, 0.025, 900, 0, "square"); }
+  bossDown() { this.tone(140, 1.1, 0.1, 30); this.tune([[72, 1], [76, 1], [79, 1], [84, 2], [0, 1], [79, 1], [84, 1], [88, 4]], 0.1, 0.07, 0.6); this.tune([[48, 4], [55, 4], [60, 6]], 0.1, 0.07, 0.6, 0.7); }
+  /** טעינת קרן: צליל עולה ומאיים */
+  beamCharge() { this.tone(200, 0.9, 0.035, 900, 0, "triangle"); }
+  beam() { this.tone(520, 0.45, 0.05, 300, 0, "sawtooth"); }
   silence() { if (this.ctx?.state === "running") void this.ctx.suspend(); }
 }
 
@@ -177,12 +265,8 @@ type Phase = "intro" | "running" | "paused" | "over";
 function loadSave(): Game | null {
   try {
     const o = JSON.parse(localStorage.getItem(SAVE_KEY) ?? "null");
-    if (!o || !Array.isArray(o.aliens) || o.aliens.length !== 40 || !Array.isArray(o.shields) || !(o.lives > 0) || o.state === "over" || !Number.isFinite(o.score)) return null;
+    if (!o || o.v !== SAVE_VERSION || !Array.isArray(o.aliens) || !Array.isArray(o.shields) || !(o.lives > 0) || o.state === "over" || !Number.isFinite(o.score)) return null;
     o.fireHeld = false; o.player.move = 0;
-    // שמירות ישנות (לפני העולמות המתחלפים)
-    o.theme ??= themeOf(o.level);
-    o.total ??= 40;
-    for (const a of o.aliens) a.hp ??= 1;
     return o as Game;
   } catch { return null; }
 }
@@ -248,7 +332,7 @@ export function SpaceInvasion() {
     let raf = 0, last = performance.now(), acc = 0, lastHud = "";
     const play = (e: Event) => {
       const s = sound.current; if (!s) return;
-      ({ shoot: () => s.shoot(), hit: () => s.hit(), armor: () => s.armor(), "ufo-hit": () => s.ufoHit(), "player-hit": () => s.playerHit(), step: () => s.step(), level: () => s.level(), ufo: () => s.ufo(), "extra-life": () => s.extra(), over: () => s.over() })[e]();
+      ({ shoot: () => s.shoot(), hit: () => s.hit(), armor: () => s.armor(), "ufo-hit": () => s.ufoHit(), "player-hit": () => s.playerHit(), step: () => s.step(), level: () => s.level(), ufo: () => s.ufo(), "extra-life": () => s.extra(), over: () => s.over(), powerup: () => s.powerup(), "shield-break": () => s.shieldBreak(), dive: () => s.dive(), "bonus-start": () => s.bonusStart(), "bonus-end": () => s.bonusEnd(), perfect: () => s.perfect(), "boss-start": () => s.bossStart(), "boss-hit": () => s.bossHit(), "boss-down": () => s.bossDown(), "beam-charge": () => s.beamCharge(), beam: () => s.beam() })[e]();
     };
     const loop = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
@@ -340,7 +424,7 @@ export function SpaceInvasion() {
               <span className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full bg-gold px-5 py-2.5 text-[17px] font-black text-navy shadow-[0_4px_0_#b98c00]">
                 ▶ {phase === "paused" ? "המשך" : phase === "over" ? "משחק חדש" : "התחלה"}
               </span>
-              {phase === "intro" && <span className="mt-4 block px-6 text-[13px] leading-relaxed text-white/80">עצרו את הפלישה לפני שהחייזרים נוחתים. גררו אצבע ימינה ושמאלה בכל מקום בחצי התחתון של המסך — וכל עוד האצבע על המסך, התותח יורה.</span>}
+              {phase === "intro" && <span className="mt-4 block px-6 text-[13px] leading-relaxed text-white/80">עצרו את הפלישה לפני שהחייזרים נוחתים. בכל מחזור: שני שלבי פלישה, מטר חלליות וספינת-אם. אספו קפסולות — ירי כפול, לייזר חודר, ירי מהיר, תיקון מחסות ומגן. גררו אצבע בחצי התחתון של המסך — וכל עוד האצבע על המסך, התותח יורה.</span>}
             </span>
           </button>
         ))}

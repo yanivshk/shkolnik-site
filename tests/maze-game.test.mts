@@ -4,7 +4,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { COLS, MAZE, MAZES, ROWS, isWall, deserializeGame, mazeIndex, newGame, serializeGame, setWant, setupLevel, step } from "../lib/maze-game.ts";
+import { COIN_TIME, COLS, MAZE, MAZES, ROWS, isWall, deserializeGame, mazeIndex, newGame, playerSpeed, serializeGame, setWant, setupLevel, stageOf, step } from "../lib/maze-game.ts";
 
 const seeded = (s = 1) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 const run = (g: ReturnType<typeof newGame>, sec: number, rnd = seeded()) => { const ev: string[] = []; for (let i = 0; i < sec * 60; i++) ev.push(...step(g, 1 / 60, rnd)); return ev; };
@@ -137,7 +137,7 @@ test("מבוך חדש כל שני שלבים, וחוזר אחרי ארבעה מ�
   g.pellets.clear(); g.powers.clear();
   run(g, 2.5);
   assert.equal(g.level, 3); assert.equal(g.maze, 1);
-  assert.equal(g.pellets.size + g.powers.size, MAZES[1].join("").split("").filter((ch) => ch === "." || ch === "o").length);
+  assert.equal(g.stage, "coins");
 });
 
 test("סימולציה בכל מבוך: אף דמות לא נכנסת לקיר", () => {
@@ -153,4 +153,72 @@ test("סימולציה בכל מבוך: אף דמות לא נכנסת לקיר",
       }
     }
   }
+});
+
+test("מחזור שלבים: רגיל, רגיל, מרוץ מטבעות, חושך", () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].map(stageOf), ["normal", "normal", "coins", "dark", "normal", "normal", "coins", "dark"]);
+  const g = newGame(); assert.equal(g.chasers.length, 4);
+  g.level = 4; setupLevel(g); assert.equal(g.stage, "dark"); assert.equal(g.chasers.length, 5, "בחושך מצטרף רודף חמישי");
+  g.level = 5; setupLevel(g); assert.equal(g.chasers.length, 5);
+});
+
+test("מרוץ מטבעות: בלי רודפים, הזמן נגמר → תוצאה; איסוף הכל → 5,000 ועוד בונוס זמן", () => {
+  const g = newGame(); g.level = 3; setupLevel(g);
+  assert.ok(g.pellets.size > 60 && g.pellets.size < 120); assert.equal(g.powers.size, 0);
+  const dirs = ["up", "left", "down", "right"] as const; const rnd = seeded(5);
+  const ev: string[] = [];
+  for (let i = 0; i < 60 * (COIN_TIME + 4) && g.state !== "bonus-result"; i++) { if (i % 30 === 0) setWant(g, dirs[Math.floor(rnd() * 4)]); ev.push(...step(g, 1 / 60, rnd)); }
+  assert.ok(ev.includes("coin")); assert.ok(!ev.includes("death"));
+  assert.ok(g.chasers.every((c) => c.mode === "house"));
+  assert.equal(g.state, "bonus-result"); assert.ok(ev.includes("bonus-end"));
+  const h = newGame(); h.level = 3; setupLevel(h); run(h, 2.1);
+  const score = h.score; h.pellets.clear();
+  assert.ok(step(h, 1 / 60).includes("perfect"));
+  assert.ok(h.score - score >= 5000 + 2500);
+});
+
+test("פריטים: קפאון עוצר ומנטרל רודפים, מגן מציל, מגנט אוסף מרחוק, טורבו מאיץ", () => {
+  const g = newGame(); run(g, 2.1);
+  // קפאון
+  const ch = g.chasers[0]; ch.mode = "chase";
+  g.effects.freeze = 3;
+  const pos = [ch.x, ch.y];
+  run(g, 0.5);
+  assert.deepEqual([ch.x, ch.y], pos);
+  ch.x = g.player.x; ch.y = g.player.y;
+  assert.ok(!step(g, 1 / 60).includes("death"));
+  g.effects.freeze = 0;
+  // מגן
+  g.shield = true; ch.mode = "chase"; ch.x = g.player.x; ch.y = g.player.y;
+  const e2 = step(g, 1 / 60);
+  assert.ok(e2.includes("shield-break")); assert.equal(g.lives, 3); assert.equal(ch.mode, "eyes"); assert.equal(g.shield, false);
+  // מגנט: נקודה שתי משבצות מהזוללון נאספת
+  for (const c of g.chasers) { c.mode = "house"; c.releaseAt = 1e9; }
+  const r = Math.floor(g.player.y), c = Math.floor(g.player.x);
+  const near = [...g.pellets].find((k) => { const [pr, pc] = k.split(",").map(Number); return Math.abs(pr - r) + Math.abs(pc - c) === 2; });
+  assert.ok(near);
+  g.effects.magnet = 5; g.player.dir = "none"; setWant(g, "none");
+  step(g, 1 / 60);
+  assert.ok(!g.pellets.has(near!));
+  // טורבו
+  const slow = playerSpeed(g); g.effects.speed = 5; assert.ok(playerSpeed(g) > slow * 1.3);
+});
+
+test("פריט מופיע במבוך ונאסף", () => {
+  const g = newGame(); run(g, 2.1);
+  for (const c of g.chasers) { c.mode = "house"; c.releaseAt = 1e9; }
+  g.itemClock = 99;
+  step(g, 1 / 60, () => 0.1);
+  assert.ok(g.item);
+  g.player.x = g.item!.c + 0.5; g.player.y = g.item!.r + 0.5;
+  const ev = step(g, 1 / 60);
+  assert.ok(ev.includes("item")); assert.equal(g.item, null);
+});
+
+test("אכילת ארבעה רודפים באבן כוח אחת — בונוס 2,000", () => {
+  const g = newGame(); run(g, 2.1);
+  g.fright = 5;
+  let got = false;
+  for (const ch of g.chasers) { ch.mode = "fright"; ch.x = g.player.x; ch.y = g.player.y; got = step(g, 1 / 60).includes("all-four") || got; }
+  assert.ok(got);
 });

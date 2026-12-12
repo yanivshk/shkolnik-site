@@ -4,7 +4,7 @@ import { SoundIcon } from "@/components/sound-icon";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TouchSurface } from "@/components/touch-surface";
 import { NewRecordForm, RecordHud, beatsRecord, useSiteRecord } from "@/components/game-record";
-import { COLS, MAZE_NAMES, ROWS, deserializeGame, mazeOf, newGame, serializeGame, setWant, step, type Dir, type Event, type Game } from "@/lib/maze-game";
+import { COIN_TIME, COLS, ITEM_TIME, MAZE_NAMES, ROWS, deserializeGame, mazeOf, newGame, serializeGame, setWant, step, type Dir, type Event, type Game, type ItemType } from "@/lib/maze-game";
 
 /**
  * "מבוך הזלילה" — מסך המשחק: ציור ב-canvas, דמויות מקוריות (רובוט "זוללון" ורודפים-כוכבים),
@@ -133,6 +133,12 @@ class Sound {
     this.tune([[72, 1], [76, 1], [79, 1], [76, 1], [81, 1], [79, 1], [76, 2], [74, 1], [77, 1], [81, 1], [77, 1], [79, 1], [83, 1], [84, 2]], 0.1, 0.06);
     this.tune([[48, 2], [55, 2], [53, 2], [55, 2], [50, 2], [53, 2], [55, 2], [48, 2]], 0.1, 0.06, 0, 0.5);
   }
+  coin() { this.pluck(this.midi(91 + Math.floor(Math.random() * 3) * 2), 0.035, 0, 0.12); }
+  item() { this.tune([[79, 1], [83, 1], [86, 1], [91, 1], [95, 2]], 0.045, 0.06); }
+  shieldBreak() { this.tone(1800, 0.25, "triangle", 0.04, 400); this.pluck(this.midi(93), 0.05, 0.05, 0.2); }
+  allFour() { this.tune([[84, 1], [88, 1], [91, 1], [96, 1], [100, 3]], 0.07, 0.065); }
+  bonusEnd() { this.tune([[86, 1], [83, 1], [86, 2]], 0.09, 0.06); }
+  perfect() { this.tune([[84, 1], [88, 1], [91, 1], [96, 2], [0, 1], [91, 1], [96, 4]], 0.1, 0.07); this.tune([[48, 4], [55, 4], [60, 4]], 0.1, 0.07, 0, 0.7); }
   extra() { this.tune([[84, 1], [88, 1], [91, 1], [96, 2], [91, 1], [96, 3]], 0.06, 0.06); }
 
   /**
@@ -237,8 +243,9 @@ function drawChaser(ctx: CanvasRenderingContext2D, g: Game, i: number, now: numb
   if (!eyesOnly) {
     const fright = ch.mode === "fright";
     const flash = fright && g.fright < 2 && Math.floor(now * 6) % 2 === 0;
-    const color = fright ? (flash ? "#f5f7ff" : "#7d8fd6") : ch.color;
-    ctx.save(); ctx.rotate(now * (fright ? 1 : 2.4) + i);
+    const frozen = g.effects?.freeze > 0 && !fright;
+    const color = fright ? (flash ? "#f5f7ff" : "#7d8fd6") : frozen ? "#bae6fd" : ch.color;
+    ctx.save(); ctx.rotate(frozen ? i : now * (fright ? 1 : 2.4) + i);
     ctx.fillStyle = color; ctx.shadowColor = color; ctx.shadowBlur = 10;
     ctx.beginPath();
     for (let k = 0; k < 16; k++) { const rr = k % 2 ? s * 0.62 : s; const a = (k / 16) * Math.PI * 2; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
@@ -258,13 +265,40 @@ function drawChaser(ctx: CanvasRenderingContext2D, g: Game, i: number, now: numb
   ctx.restore();
 }
 
+/** פריטים: צבע + אייקון מצויר */
+const ITEM_LOOK: Record<ItemType, { color: string }> = { speed: { color: "#fb923c" }, freeze: { color: "#7dd3fc" }, magnet: { color: "#f472b6" }, shield: { color: "#22d3ee" } };
+function drawItem(ctx: CanvasRenderingContext2D, type: ItemType, x: number, y: number, now: number, fading: boolean, scale = 1) {
+  if (fading && Math.floor(now * 8) % 2) return;
+  const c = ITEM_LOOK[type].color;
+  ctx.save(); ctx.translate(x, y + Math.sin(now * 4) * 1.5 * scale); ctx.scale(scale, scale);
+  ctx.fillStyle = "#0b1a3f"; ctx.strokeStyle = c; ctx.lineWidth = 1.6; ctx.shadowColor = c; ctx.shadowBlur = 10;
+  ctx.beginPath(); ctx.roundRect(-8, -8, 16, 16, 5); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
+  ctx.fillStyle = c; ctx.strokeStyle = c; ctx.lineWidth = 1.8; ctx.lineCap = "round";
+  ctx.beginPath();
+  if (type === "speed") { ctx.moveTo(1.5, -5.5); ctx.lineTo(-3, 0.5); ctx.lineTo(0.5, 0.5); ctx.lineTo(-1.5, 5.5); ctx.lineTo(3.5, -1); ctx.lineTo(0, -1); ctx.closePath(); ctx.fill(); }
+  else if (type === "freeze") { for (let k = 0; k < 3; k++) { const a = (k * Math.PI) / 3; ctx.moveTo(Math.cos(a) * 5, Math.sin(a) * 5); ctx.lineTo(-Math.cos(a) * 5, -Math.sin(a) * 5); } ctx.stroke(); }
+  else if (type === "magnet") { ctx.arc(0, -0.5, 4, Math.PI, 0); ctx.moveTo(-4, -0.5); ctx.lineTo(-4, 4.5); ctx.moveTo(4, -0.5); ctx.lineTo(4, 4.5); ctx.stroke(); }
+  else { ctx.moveTo(0, -5.5); ctx.lineTo(4.5, -3.5); ctx.lineTo(4, 1); ctx.quadraticCurveTo(3, 4, 0, 5.5); ctx.quadraticCurveTo(-3, 4, -4, 1); ctx.lineTo(-4.5, -3.5); ctx.closePath(); ctx.fill(); }
+  ctx.restore();
+}
+
 function render(ctx: CanvasRenderingContext2D, g: Game, now: number) {
   ctx.setTransform(2, 0, 0, 2, 0, 0); // הקנבס ברזולוציה כפולה — חד במסכי רטינה
   ctx.fillStyle = "#0b1a3f"; ctx.fillRect(0, 0, W, H);
   drawMaze(ctx, mazeOf(g));
   // נקודות ואבני כוח
-  ctx.fillStyle = "#ffe9a3";
-  for (const k of g.pellets) { const [r, c] = k.split(",").map(Number); ctx.fillRect(c * T + T / 2 - 1.6, r * T + T / 2 - 1.6, 3.2, 3.2); }
+  if (g.stage === "coins") {
+    // מטבעות זהב מסתובבים
+    for (const k of g.pellets) {
+      const [r, c] = k.split(",").map(Number), sx = Math.abs(Math.cos(now * 3 + r * 0.7 + c * 0.4));
+      ctx.fillStyle = "#f59e0b"; ctx.beginPath(); ctx.ellipse(c * T + T / 2, r * T + T / 2, 4.6 * sx + 0.6, 4.6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fde68a"; ctx.beginPath(); ctx.ellipse(c * T + T / 2, r * T + T / 2, 2.6 * sx + 0.3, 2.6, 0, 0, Math.PI * 2); ctx.fill();
+    }
+  } else {
+    ctx.fillStyle = "#ffe9a3";
+    for (const k of g.pellets) { const [r, c] = k.split(",").map(Number); ctx.fillRect(c * T + T / 2 - 1.6, r * T + T / 2 - 1.6, 3.2, 3.2); }
+  }
+  if (g.item) drawItem(ctx, g.item.type, g.item.c * T + T / 2, g.item.r * T + T / 2, now, g.item.until - g.t < 3);
   const pulse = 0.75 + Math.sin(now * 6) * 0.25;
   for (const k of g.powers) {
     const [r, c] = k.split(",").map(Number);
@@ -282,13 +316,67 @@ function render(ctx: CanvasRenderingContext2D, g: Game, now: number) {
   }
   const dying = g.state === "dying" ? Math.min(1, g.stateT / 1.3) : 0;
   if (g.state !== "dying" || g.stateT < 0.3) g.chasers.forEach((_, i) => drawChaser(ctx, g, i, now));
+  // השפעות על הזוללון: מגן, מגנט, טורבו
+  if (g.state !== "dying") {
+    const px = g.player.x * T, py = g.player.y * T;
+    if (g.effects?.magnet > 0) { ctx.strokeStyle = `rgba(244,114,182,${0.35 + 0.2 * Math.sin(now * 8)})`; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.arc(px, py, T * 2.2, now * 2, now * 2 + Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
+    if (g.effects?.speed > 0) { ctx.fillStyle = "rgba(251,146,60,.35)"; const [dx, dy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0], none: [0, 0] }[g.player.dir]; for (let k = 1; k <= 3; k++) { ctx.beginPath(); ctx.arc(px - dx * k * 6, py - dy * k * 6, 6 - k * 1.4, 0, Math.PI * 2); ctx.fill(); } }
+  }
   drawPlayer(ctx, g, dying);
+  if (g.shield && g.state !== "dying") { ctx.strokeStyle = `rgba(34,211,238,${0.6 + 0.3 * Math.sin(now * 6)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(g.player.x * T, g.player.y * T, T * 0.72, 0, Math.PI * 2); ctx.stroke(); }
+  // חושך: רואים רק סביב הזוללון (אבן כוח מאירה יותר)
+  if (g.stage === "dark" && g.state !== "cleared") {
+    const px = g.player.x * T, py = g.player.y * T, rad = T * (g.fright > 0 ? 6.5 : 3.8);
+    const dk = ctx.createRadialGradient(px, py, rad * 0.55, px, py, rad);
+    dk.addColorStop(0, "rgba(3,7,20,0)"); dk.addColorStop(1, "rgba(3,7,20,.97)");
+    ctx.fillStyle = dk; ctx.fillRect(0, 0, W, H);
+    // עיני הרודפים זוהרות בחושך
+    for (const ch of g.chasers) {
+      if (Math.hypot(ch.x * T - px, ch.y * T - py) < rad * 0.6) continue;
+      ctx.fillStyle = ch.mode === "fright" ? "#93c5fd" : "#fecaca";
+      for (const ex of [-4, 4]) { ctx.beginPath(); ctx.arc(ch.x * T + ex, ch.y * T - 2, 1.8, 0, Math.PI * 2); ctx.fill(); }
+    }
+  }
+  // פריט שנמצא בחושך — זוהר מעל החושך כדי שאפשר יהיה לחפש אותו
+  if (g.stage === "dark" && g.item) drawItem(ctx, g.item.type, g.item.c * T + T / 2, g.item.r * T + T / 2, now, g.item.until - g.t < 3);
+  // מרוץ מטבעות: שעון
+  if (g.stage === "coins" && (g.state === "play" || g.state === "ready")) {
+    const k = g.timer / COIN_TIME;
+    ctx.fillStyle = "rgba(255,255,255,.15)"; ctx.fillRect(T, 4, W - 2 * T, 6);
+    ctx.fillStyle = k < 0.25 ? "#f43f5e" : "#ffd23f"; ctx.fillRect(T, 4, (W - 2 * T) * k, 6);
+  }
+  // פריטים פעילים (פינה תחתונה)
+  const act = (["speed", "freeze", "magnet"] as const).filter((t) => g.effects?.[t] > 0);
+  act.forEach((t, i) => {
+    const x = W - T * 1.2 - i * T * 1.6, y = H - T * 0.5;
+    drawItem(ctx, t, x, y - 4, now, false, 0.75);
+    ctx.fillStyle = "rgba(255,255,255,.2)"; ctx.fillRect(x - 8, y + 5, 16, 2);
+    ctx.fillStyle = ITEM_LOOK[t].color; ctx.fillRect(x - 8, y + 5, (16 * g.effects[t]) / ITEM_TIME[t], 2);
+  });
   // ניקוד קופץ
   ctx.font = "bold 11px Heebo, sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#7ee0ff";
   for (const p of g.popups) ctx.fillText(p.text, p.x * T, p.y * T - 4);
   // הודעות
   ctx.textAlign = "center";
-  if (g.state === "ready") { ctx.fillStyle = "#ffd23f"; ctx.font = "900 20px Heebo, sans-serif"; ctx.fillText(g.level === 1 ? "מוכנים!" : g.level % 2 === 1 ? `מבוך חדש: ${MAZE_NAMES[g.maze]}!` : `שלב ${g.level}`, W / 2, 11 * T + 15); }
+  if (g.state === "ready") {
+    ctx.fillStyle = "#ffd23f"; ctx.font = "900 20px Heebo, sans-serif";
+    const title = g.stage === "coins" ? "מרוץ מטבעות!" : g.stage === "dark" ? "שלב החושך!" : g.level === 1 ? "מוכנים!" : g.level % 2 === 1 ? `מבוך חדש: ${MAZE_NAMES[g.maze]}!` : `שלב ${g.level}`;
+    ctx.fillText(title, W / 2, 11 * T + 15);
+    const tip = g.stage === "coins" ? `אספו את כל המטבעות ב-${COIN_TIME} שניות` : g.stage === "dark" ? "רואים רק מסביב — ו״צל״ הסגול מצטרף" : g.hunter && g.level === 5 ? "״צל״ הסגול מצטרף — הוא מאיץ כשהוא רחוק" : "";
+    if (tip) {
+      ctx.font = "700 12px Heebo, sans-serif";
+      const tw = ctx.measureText(tip).width + 18;
+      ctx.fillStyle = "rgba(11,26,63,.88)"; ctx.beginPath(); ctx.roundRect(W / 2 - tw / 2, 13 * T, tw, 20, 10); ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,.95)"; ctx.fillText(tip, W / 2, 13 * T + 14);
+    }
+  }
+  if (g.state === "bonus-result") {
+    const got = g.coinsTotal - g.pellets.size, perfect = g.pellets.size === 0;
+    ctx.fillStyle = "rgba(11,26,63,.7)"; ctx.fillRect(T * 2, 10 * T, W - 4 * T, T * 3.4);
+    ctx.fillStyle = "#ffd23f"; ctx.font = "900 18px Heebo, sans-serif"; ctx.fillText(`${got} מתוך ${g.coinsTotal} מטבעות`, W / 2, 11 * T + 8);
+    ctx.font = "900 15px Heebo, sans-serif"; ctx.fillStyle = perfect ? "#fde68a" : "#fff";
+    ctx.fillText(perfect ? `מושלם! +${(5000 + Math.ceil(g.timer) * 100).toLocaleString("he-IL")}` : `${(got * 20).toLocaleString("he-IL")} נקודות`, W / 2, 12 * T + 14);
+  }
   if (g.state === "cleared" && Math.floor(now * 4) % 2 === 0) { ctx.fillStyle = "#ffd23f"; ctx.font = "900 20px Heebo, sans-serif"; ctx.fillText("כל הכבוד!", W / 2, 11 * T + 15); }
 }
 
@@ -365,7 +453,7 @@ export function MazeMunch() {
         }
         const total = g.pellets.size + g.powers.size;
         sound.current?.setLoop(
-          g.state !== "play" ? "none" : g.chasers.some((ch) => ch.mode === "eyes") ? "eyes" : g.fright > 0 ? "fright" : "siren",
+          g.state !== "play" || g.stage === "coins" ? "none" : g.chasers.some((ch) => ch.mode === "eyes") ? "eyes" : g.fright > 0 ? "fright" : "siren",
           1 - total / totalDots(mazeOf(g)),
         );
       } else sound.current?.setLoop("none");
@@ -383,7 +471,7 @@ export function MazeMunch() {
     };
     const play = (e: Event) => {
       const s = sound.current; if (!s) return;
-      ({ pellet: () => s.pellet(), power: () => s.power(), "eat-chaser": () => s.eatChaser(), death: () => { s.setLoop("none"); s.death(); }, level: () => s.level(), bonus: () => s.bonus(), "extra-life": () => s.extra() })[e]();
+      ({ pellet: () => s.pellet(), power: () => s.power(), "eat-chaser": () => s.eatChaser(), death: () => { s.setLoop("none"); s.death(); }, level: () => s.level(), bonus: () => s.bonus(), "extra-life": () => s.extra(), coin: () => s.coin(), item: () => s.item(), "shield-break": () => s.shieldBreak(), "all-four": () => s.allFour(), "bonus-end": () => { s.setLoop("none"); s.bonusEnd(); }, perfect: () => { s.setLoop("none"); s.perfect(); } })[e]();
     };
     raf = requestAnimationFrame(loop);
     // יציאה (מסך הבית, אפליקציה אחרת, נעילה, סגירה): השהיה, השתקה מיידית ושמירת המשחק
@@ -473,7 +561,7 @@ export function MazeMunch() {
               <span className="mx-auto mt-4 inline-flex items-center gap-2 rounded-full bg-gold px-5 py-2.5 text-[17px] font-black text-navy shadow-[0_4px_0_#b98c00]">
                 ▶ {phase === "paused" ? "המשך" : phase === "over" ? "משחק חדש" : "התחלה"}
               </span>
-              {phase === "intro" && <span className="mt-4 block px-6 text-[13px] leading-relaxed text-white/80">אספו את כל הנקודות. אבן זהב הופכת את הכוכבים לפגיעים. גררו אצבע בכל מקום בחצי התחתון של המסך — לכל כיוון.</span>}
+              {phase === "intro" && <span className="mt-4 block px-6 text-[13px] leading-relaxed text-white/80">אספו את כל הנקודות. אבן זהב הופכת את הכוכבים לפגיעים. בכל מחזור: מרוץ מטבעות ושלב חושך. אספו פריטים — טורבו, קפאון, מגנט ומגן. גררו אצבע בחצי התחתון של המסך — לכל כיוון.</span>}
             </span>
           </button>
         ))}
