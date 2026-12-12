@@ -443,7 +443,7 @@ export function SpaceInvasion() {
  * וכל עוד האצבע על הקובייה התותח יורה. אצבע אחת בלבד.
  */
 const GAIN = 1.215; // יחידות משחק לכל פיקסל גרירה (10% פחות רגיש מ-1.35)
-export function ShooterPad({ onDown, onMove, onUp, active }: { onDown: () => void; onMove: (dx: number) => void; onUp: () => void; active: boolean }) {
+export function ShooterPad({ onDown, onMove, onUp, active, label }: { onDown: () => void; onMove: (dx: number) => void; onUp: () => void; active: boolean; label?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const knobEl = useRef<HTMLSpanElement>(null);
   const finger = useRef<{ id: number; x: number } | null>(null);
@@ -494,10 +494,10 @@ export function ShooterPad({ onDown, onMove, onUp, active }: { onDown: () => voi
 
   const arrow = { left: "M15 6l-6 6 6 6", right: "M9 6l6 6-6 6" };
   return (
-    <><TouchSurface active={active} onDown={down} onMove={move} onUp={up} label="משטח שליטה — גררו ימינה ושמאלה בכל מקום בחצי התחתון של המסך; אצבע על המסך יורה" /><div
+    <><TouchSurface active={active} onDown={down} onMove={move} onUp={up} label={label ?? "משטח שליטה — גררו ימינה ושמאלה בכל מקום בחצי התחתון של המסך; אצבע על המסך יורה"} /><div
       ref={ref}
       role="group"
-      aria-label="קוביית שליטה — גררו ימינה ושמאלה, אצבע על הקובייה יורה"
+      aria-label={label ?? "קוביית שליטה — גררו ימינה ושמאלה, אצבע על הקובייה יורה"}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}
