@@ -8,8 +8,6 @@ import { ShareButton } from "@/components/share-button";
 import { WeatherBar } from "@/components/weather";
 import { DEFAULT_PLACE, getWeather } from "@/lib/weather";
 import { getBroadcasts, getChampions, israelToday } from "@/lib/broadcasts";
-import { getSurf } from "@/lib/surf";
-import { SurfBar } from "@/components/surf";
 import { IsraelFlag, MaccabiFlag } from "@/components/flag";
 import { BroadcastTable } from "@/components/broadcasts";
 import { Empty, NewsCarousel, NewsList, QuoteTile, Section } from "@/components/ui";
@@ -58,9 +56,9 @@ function PhotoLink({ href, label }: { href: string; label: string }) {
 
 export default async function Home() {
   const today = israelToday();
-  const [markets, tsla, teslaNews, sportsNews, aiNews, news, weather, broadcasts, fx, surf, champions] = await Promise.all([
+  const [markets, tsla, teslaNews, sportsNews, aiNews, news, weather, broadcasts, fx, champions] = await Promise.all([
     getMarkets(), getTeslaQuote(), getTeslaNews(), getSportsNews(), getAINews(), getIsraelNews(), getWeather(DEFAULT_PLACE.lat, DEFAULT_PLACE.lon, DEFAULT_PLACE.name),
-    getBroadcasts(today), getFx(), getSurf(), getChampions(today),
+    getBroadcasts(today), getFx(), getChampions(today),
   ]);
 
   const idx = (s: string) => markets.indices.find((q) => q.symbol === s);
@@ -118,7 +116,6 @@ export default async function Home() {
             </p>
             <WorldClocks clocks={WORLD_CLOCKS} />
             <WeatherBar initial={weather} />
-            <SurfBar initial={surf} />
             {/* כותרת ראשית מוסתרת ויזואלית — נשמרת לצורכי SEO ונגישות */}
             <h1 className="sr-only">{OWNER_FULL_NAME}</h1>
 
