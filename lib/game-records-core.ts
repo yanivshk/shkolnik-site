@@ -27,7 +27,7 @@ export function cleanName(raw: unknown): string | null {
 }
 
 /** תקרת ניקוד סבירה לפי זמן משחק (שניות) — מונע שליחת מספרים מומצאים בקלות */
-const MAX_RATE: Record<GameId, number> = { "maze-munch": 450, "space-invasion": 220, galgal: 450 };
+const MAX_RATE: Record<GameId, number> = { "maze-munch": 450, "space-invasion": 220, galgal: 700 };
 
 export function checkRecord(game: GameId, body: unknown, current: GameRecord | null):
   | { ok: true; score: number; name: string }
