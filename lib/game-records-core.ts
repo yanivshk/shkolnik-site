@@ -3,7 +3,7 @@
  * שם: שם פרטי בעברית בלבד, 2–10 תווים (אותיות עבריות, רווח, גרש), בלי מילים פוגעניות.
  * ניקוד: מספר שלם, גבוה מהשיא הנוכחי, ומתקבל על הדעת ביחס לזמן המשחק.
  */
-export const GAMES = ["maze-munch", "space-invasion"] as const;
+export const GAMES = ["maze-munch", "space-invasion", "galgal"] as const;
 export type GameId = (typeof GAMES)[number];
 export type GameRecord = { score: number; name: string; at: string };
 
@@ -27,7 +27,7 @@ export function cleanName(raw: unknown): string | null {
 }
 
 /** תקרת ניקוד סבירה לפי זמן משחק (שניות) — מונע שליחת מספרים מומצאים בקלות */
-const MAX_RATE: Record<GameId, number> = { "maze-munch": 450, "space-invasion": 220 };
+const MAX_RATE: Record<GameId, number> = { "maze-munch": 450, "space-invasion": 220, galgal: 450 };
 
 export function checkRecord(game: GameId, body: unknown, current: GameRecord | null):
   | { ok: true; score: number; name: string }

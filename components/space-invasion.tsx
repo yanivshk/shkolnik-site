@@ -358,7 +358,7 @@ export function SpaceInvasion() {
  * וכל עוד האצבע על הקובייה התותח יורה. אצבע אחת בלבד.
  */
 const GAIN = 1.215; // יחידות משחק לכל פיקסל גרירה (10% פחות רגיש מ-1.35)
-function ShooterPad({ onDown, onMove, onUp, active }: { onDown: () => void; onMove: (dx: number) => void; onUp: () => void; active: boolean }) {
+export function ShooterPad({ onDown, onMove, onUp, active }: { onDown: () => void; onMove: (dx: number) => void; onUp: () => void; active: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const knobEl = useRef<HTMLSpanElement>(null);
   const finger = useRef<{ id: number; x: number } | null>(null);
