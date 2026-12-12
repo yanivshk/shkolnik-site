@@ -1,5 +1,7 @@
 /**
  * "מבוך הזלילה" — משחק מבוך מקורי: אוספים נקודות, נמנעים מהרודפים, ואבני כוח הופכות אותם לפגיעים לזמן קצר.
+ * מחזור של 4 שלבים: שני שלבים רגילים → "מרוץ מטבעות" (בונוס על זמן, בלי רודפים) → "חושך" (רואים רק סביב הזוללון, ורודף חמישי).
+ * פריטים מופיעים במבוך לזמן קצר: טורבו, קפאון, מגנט ומגן. משלב 5 מצטרף "צל" — רודף חמישי שמאיץ כשהוא רחוק.
  * מנוע טהור (בלי ציור ובלי סאונד): תזוזה על רשת, בינה של הרודפים, שלבים, ניקוד וחיים. נבדק ב-tests/maze-game.test.mts.
  */
 
@@ -127,7 +129,13 @@ const ORDER: Dir[] = ["up", "left", "down", "right"];
 export type Mover = { x: number; y: number; dir: Dir };
 export type ChaserMode = "house" | "leaving" | "chase" | "scatter" | "fright" | "eyes";
 export type Chaser = Mover & { id: number; name: string; color: string; mode: ChaserMode; releaseAt: number; corner: { r: number; c: number } };
-export type Event = "pellet" | "power" | "eat-chaser" | "death" | "level" | "bonus" | "extra-life";
+export type Event = "pellet" | "power" | "eat-chaser" | "death" | "level" | "bonus" | "extra-life" | "coin" | "item" | "shield-break" | "all-four" | "bonus-end" | "perfect";
+export type Stage = "normal" | "coins" | "dark";
+export type ItemType = "speed" | "freeze" | "magnet" | "shield";
+export const ITEM_TIME: Record<ItemType, number> = { speed: 8, freeze: 5, magnet: 10, shield: 0 };
+export const COIN_TIME = 32;
+/** שלב 3, 7, 11… — מרוץ מטבעות; 4, 8, 12… — חושך */
+export const stageOf = (level: number): Stage => (level % 4 === 3 ? "coins" : level % 4 === 0 ? "dark" : "normal");
 
 export type Game = {
   level: number;
@@ -142,11 +150,19 @@ export type Game = {
   modeClock: number;
   fright: number; // שניות שנותרו
   chain: number; // רודפים שנאכלו באותה אבן כוח
-  state: "ready" | "play" | "dying" | "cleared" | "over";
+  state: "ready" | "play" | "dying" | "cleared" | "bonus-result" | "over";
   stateT: number;
   bonus: { x: number; y: number; until: number; value: number } | null;
   bonusSpawned: number;
-  extraGiven: boolean;
+  extraGiven: number;
+  stage: Stage;
+  hunter: boolean; // רודף חמישי
+  timer: number; // מרוץ מטבעות: שניות שנותרו
+  coinsTotal: number;
+  item: { r: number; c: number; type: ItemType; until: number } | null;
+  itemClock: number;
+  effects: { speed: number; freeze: number; magnet: number };
+  shield: boolean;
   popups: { x: number; y: number; text: string; until: number }[];
 };
 
@@ -172,36 +188,45 @@ const CHASERS = [
   { name: "ורדה", color: "#f06292", corner: { r: -2, c: 1 } },
   { name: "טורקיז", color: "#26c6da", corner: { r: ROWS + 1, c: COLS - 1 } },
   { name: "ענבר", color: "#ffb74d", corner: { r: ROWS + 1, c: 0 } },
+  { name: "צל", color: "#a78bfa", corner: { r: ROWS + 1, c: 9 } },
 ];
 
 export function newGame(): Game {
-  const g = { level: 1, score: 0, lives: 3, extraGiven: false } as Game;
+  const g = { level: 1, score: 0, lives: 3, extraGiven: 0, shield: false } as Game;
   setupLevel(g);
   return g;
 }
 
 export function setupLevel(g: Game) {
   g.maze = mazeIndex(g.level);
+  g.stage = stageOf(g.level);
+  g.hunter = g.stage === "dark" || (g.stage === "normal" && g.level >= 5);
   CUR = mazeOf(g);
   g.pellets = new Set();
   g.powers = new Set();
   CUR.forEach((row, r) => [...row].forEach((ch, c) => {
+    // במרוץ המטבעות: מטבע בכל תא שני (בדוגמת שחמט) ובמקום אבני הכוח
+    if (g.stage === "coins") { if ((ch === "." && (r + c) % 2 === 0) || ch === "o") g.pellets.add(key(r, c)); return; }
     if (ch === ".") g.pellets.add(key(r, c));
     if (ch === "o") g.powers.add(key(r, c));
   }));
+  g.coinsTotal = g.pellets.size;
+  g.timer = COIN_TIME;
   g.bonusSpawned = 0;
   resetPositions(g);
 }
 
 export function resetPositions(g: Game) {
   g.player = { x: PLAYER_START.c + 0.5, y: PLAYER_START.r + 0.5, dir: "left", want: "left", mouth: 0 };
-  g.chasers = CHASERS.map((d, i) => ({
+  g.item = null; g.itemClock = 0;
+  g.effects = { speed: 0, freeze: 0, magnet: 0 };
+  g.chasers = CHASERS.slice(0, g.hunter ? 5 : 4).map((d, i) => ({
     id: i, ...d,
-    x: (i === 0 ? GATE.c : 7 + i) + 0.5,
-    y: (i === 0 ? GATE.r - 1 : HOUSE.r) + 0.5,
+    x: (i === 0 && g.stage !== "coins" ? GATE.c : 7 + i) + 0.5,
+    y: (i === 0 && g.stage !== "coins" ? GATE.r - 1 : HOUSE.r) + 0.5,
     dir: i === 0 ? "left" : "up",
-    mode: i === 0 ? "scatter" : "house",
-    releaseAt: [0, 4, 9, 14][i] / Math.min(2, 1 + (g.level - 1) * 0.15),
+    mode: g.stage === "coins" ? "house" : i === 0 ? "scatter" : "house",
+    releaseAt: g.stage === "coins" ? Infinity : [0, 4, 9, 14, 18][i] / Math.min(2, 1 + (g.level - 1) * 0.15),
   }));
   g.t = 0; g.modeClock = 0; g.fright = 0; g.chain = 0;
   g.state = "ready"; g.stateT = 0; g.bonus = null; g.popups = [];
@@ -211,7 +236,7 @@ export function resetPositions(g: Game) {
 const lv = (g: Game) => Math.min(g.level - 1, 8);
 /** מקדם מהירות כללי למשחק (0.8 = איטי ב-20% מהגרסה הקודמת) */
 const PACE = 0.8;
-export const playerSpeed = (g: Game) => (7.6 + lv(g) * 0.2) * PACE;
+export const playerSpeed = (g: Game) => (7.6 + lv(g) * 0.2) * PACE * (g.effects?.speed > 0 ? 1.35 : 1);
 const chaserSpeed = (g: Game, ch: Chaser) => chaserBase(g, ch) * PACE;
 const chaserBase = (g: Game, ch: Chaser) => {
   if (ch.mode === "eyes") return 14;
@@ -219,7 +244,11 @@ const chaserBase = (g: Game, ch: Chaser) => {
   if (ch.mode === "house" || ch.mode === "leaving") return 3.5;
   const inTunnel = Math.floor(ch.y) === 9 && (ch.x < 4 || ch.x > COLS - 4);
   if (inTunnel) return 3.6;
-  return 5.7 + lv(g) * 0.3;
+  const base = 5.7 + lv(g) * 0.3;
+  // כשנשארו מעט נקודות — כולם מאיצים; "צל" מאיץ כשהוא רחוק מהזוללון
+  const few = g.pellets.size + g.powers.size < 25 ? 1.12 : 1;
+  const far = ch.id === 4 && Math.hypot(ch.x - g.player.x, ch.y - g.player.y) > 8 ? 1.3 : 1;
+  return base * few * far;
 };
 export const frightTime = (g: Game) => Math.max(3, 9 - (g.level - 1) * 0.5);
 
@@ -286,6 +315,7 @@ function targetOf(g: Game, ch: Chaser): { r: number; c: number } {
       const px = pc + pdx * 2, py = pr + pdy * 2;
       return { r: py + (py - ay), c: px + (px - ax) };
     }
+    case 4: return { r: pr, c: pc }; // צל: רודף ישירות (ומאיץ כשרחוק)
     default: { // ביישן: רודף מרחוק, נסוג כשמתקרב
       const d = Math.hypot(pr - cell(ch.y), pc - cell(ch.x));
       return d > 7 ? { r: pr, c: pc } : ch.corner;
@@ -328,9 +358,15 @@ export function step(g: Game, dt: number, rnd: () => number = Math.random): Even
     return ev;
   }
   if (g.state === "cleared") { if (g.stateT > 2) { g.level++; setupLevel(g); } return ev; }
+  if (g.state === "bonus-result") { if (g.stateT > 3.2) { g.level++; setupLevel(g); } return ev; }
   if (g.state === "over") return ev;
 
   g.t += dt;
+  for (const k of ["speed", "freeze", "magnet"] as const) g.effects[k] = Math.max(0, g.effects[k] - dt);
+  if (g.stage === "coins") {
+    g.timer = Math.max(0, g.timer - dt);
+    if (g.timer <= 0) { g.state = "bonus-result"; g.stateT = 0; ev.push("bonus-end"); return ev; }
+  }
   if (g.fright > 0) { g.fright -= dt; if (g.fright <= 0) { g.fright = 0; g.chain = 0; for (const ch of g.chasers) if (ch.mode === "fright") ch.mode = scheduledMode(g.modeClock); } }
   else g.modeClock += dt;
 
@@ -345,18 +381,38 @@ export function step(g: Game, dt: number, rnd: () => number = Math.random): Even
   if (p.dir !== "none") p.mouth += dt * 10;
   // אכילה: גם בתאים שעבר בהם בצעד הזה
   const here: [number, number] = [cell(p.y), cell(p.x)];
-  for (const [r, c] of [...passed, here]) {
+  const reach: [number, number][] = [...passed, here];
+  // מגנט: אוסף נקודות במרחק של עד 2 תאים
+  if (g.effects.magnet > 0) for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) if (Math.abs(dr) + Math.abs(dc) <= 2) reach.push([here[0] + dr, here[1] + dc]);
+  for (const [r, c] of reach) {
     const k = key(r, ((c % COLS) + COLS) % COLS);
-    if (g.pellets.delete(k)) { g.score += 10; ev.push("pellet"); }
+    if (g.pellets.delete(k)) { if (g.stage === "coins") { g.score += 20; ev.push("coin"); } else { g.score += 10; ev.push("pellet"); } }
     if (g.powers.delete(k)) {
       g.score += 50; ev.push("power");
       g.fright = frightTime(g); g.chain = 0;
       for (const ch of g.chasers) if (ch.mode === "chase" || ch.mode === "scatter") { ch.mode = "fright"; ch.dir = OPP[ch.dir]; }
     }
   }
+  // פריטים: מופיעים בתא פנוי אקראי כל ~16 שניות, ונעלמים אחרי 10 שניות
+  if (g.stage !== "coins") {
+    g.itemClock += dt;
+    if (g.item && g.t > g.item.until) g.item = null;
+    if (!g.item && g.itemClock > 16) {
+      g.itemClock = 0;
+      const free: [number, number][] = [];
+      CUR.forEach((row, r) => [...row].forEach((ch, c) => { if ((ch === "." || ch === " ") && r !== 9 && !(r === 8 && c === 9) && Math.hypot(r + 0.5 - p.y, c + 0.5 - p.x) > 5 && c > 0 && c < COLS - 1) free.push([r, c]); }));
+      if (free.length) { const [r, c] = free[Math.floor(rnd() * free.length)]; g.item = { r, c, type: (["speed", "freeze", "magnet", "shield"] as ItemType[])[Math.floor(rnd() * 4)], until: g.t + 10 }; }
+    }
+    if (g.item && cell(p.y) === g.item.r && cell(p.x) === g.item.c) {
+      const it = g.item; g.item = null;
+      g.score += 100; ev.push("item");
+      if (it.type === "shield") g.shield = true; else g.effects[it.type] = ITEM_TIME[it.type];
+      g.popups.push({ x: it.c + 0.5, y: it.r + 0.5, text: ITEM_NAMES[it.type], until: g.stateT + 1.2 });
+    }
+  }
   // בונוס: מופיע אחרי 70 ו-150 נקודות שנאספו
   const eaten = 197 - g.pellets.size - g.powers.size;
-  if ((eaten >= 70 && g.bonusSpawned === 0) || (eaten >= 150 && g.bonusSpawned === 1)) {
+  if (g.stage !== "coins" && (eaten >= 70 && g.bonusSpawned === 0) || (eaten >= 150 && g.bonusSpawned === 1)) {
     g.bonusSpawned++;
     g.bonus = { x: BONUS_SPOT.c + 0.5, y: BONUS_SPOT.r + 0.5, until: g.t + 9, value: BONUS_VALUES[Math.min(g.level - 1, BONUS_VALUES.length - 1)] };
   }
@@ -368,7 +424,7 @@ export function step(g: Game, dt: number, rnd: () => number = Math.random): Even
       g.bonus = null;
     }
   }
-  if (!g.extraGiven && g.score >= 10000) { g.extraGiven = true; g.lives++; ev.push("extra-life"); }
+  if (g.score >= 10000 + g.extraGiven * 30000) { g.extraGiven++; g.lives++; ev.push("extra-life"); }
 
   // רודפים
   const sched = scheduledMode(g.modeClock);
@@ -390,6 +446,7 @@ export function step(g: Game, dt: number, rnd: () => number = Math.random): Even
       ch.x = HOUSE.c + 0.5; ch.y = HOUSE.r + 0.5; ch.mode = "leaving"; continue;
     }
     if (ch.dir === "none") ch.dir = "left";
+    if (g.effects.freeze > 0 && ch.mode !== "eyes") continue; // קפאון
     advance(ch, chaserSpeed(g, ch) * dt, ch.mode === "eyes", (r, c) => chooseDir(g, ch, r, c, rnd));
   }
 
@@ -398,9 +455,15 @@ export function step(g: Game, dt: number, rnd: () => number = Math.random): Even
     if (ch.mode === "house" || ch.mode === "leaving" || ch.mode === "eyes") continue;
     if (Math.hypot(p.x - ch.x, p.y - ch.y) < 0.55) {
       if (ch.mode === "fright") {
-        const pts = 200 * 2 ** g.chain; g.chain++;
+        const pts = 200 * 2 ** Math.min(3, g.chain); g.chain++;
         g.score += pts; ch.mode = "eyes"; ev.push("eat-chaser");
         g.popups.push({ x: ch.x, y: ch.y, text: String(pts), until: g.stateT + 1 });
+        if (g.chain === 4) { g.score += 2000; ev.push("all-four"); g.popups.push({ x: ch.x, y: ch.y - 1, text: "כולם! 2000", until: g.stateT + 1.6 }); }
+      } else if (g.effects.freeze > 0) {
+        continue; // רודף קפוא לא מזיק
+      } else if (g.shield) {
+        g.shield = false; ch.mode = "eyes"; ev.push("shield-break");
+        g.popups.push({ x: p.x, y: p.y, text: "המגן הציל!", until: g.stateT + 1.2 });
       } else {
         g.lives--; g.state = "dying"; g.stateT = 0; ev.push("death");
         return ev;
@@ -408,15 +471,21 @@ export function step(g: Game, dt: number, rnd: () => number = Math.random): Even
     }
   }
 
-  if (g.pellets.size === 0 && g.powers.size === 0) { g.state = "cleared"; g.stateT = 0; ev.push("level"); }
+  if (g.pellets.size === 0 && g.powers.size === 0) {
+    g.stateT = 0;
+    if (g.stage === "coins") { g.score += 5000 + Math.ceil(g.timer) * 100; g.state = "bonus-result"; ev.push("perfect"); }
+    else { g.state = "cleared"; ev.push("level"); }
+  }
   return ev;
 }
+
+export const ITEM_NAMES: Record<ItemType, string> = { speed: "טורבו!", freeze: "קפאון!", magnet: "מגנט!", shield: "מגן!" };
 
 export const setWant = (g: Game, d: Dir) => { g.player.want = d; };
 
 /** שמירת משחק (למשל כשיוצאים מהדף) — Set-ים הופכים למערכים */
 export function serializeGame(g: Game): string {
-  return JSON.stringify({ v: 1, ...g, pellets: [...g.pellets], powers: [...g.powers] });
+  return JSON.stringify({ v: 2, ...g, pellets: [...g.pellets], powers: [...g.powers], chasers: g.chasers.map((c) => ({ ...c, releaseAt: Number.isFinite(c.releaseAt) ? c.releaseAt : 1e9 })) });
 }
 
 /** שחזור משחק שמור; מחזיר null אם המידע פגום, ישן או שהמשחק כבר נגמר */
@@ -424,7 +493,7 @@ export function deserializeGame(s: string | null): Game | null {
   if (!s) return null;
   try {
     const o = JSON.parse(s);
-    if (o?.v !== 1 || !Array.isArray(o.pellets) || !Array.isArray(o.powers) || !Array.isArray(o.chasers) || o.chasers.length !== 4 || !o.player) return null;
+    if (o?.v !== 2 || !Array.isArray(o.pellets) || !Array.isArray(o.powers) || !Array.isArray(o.chasers) || o.chasers.length < 4 || !o.player || !o.effects) return null;
     if (!Number.isFinite(o.score) || !Number.isFinite(o.level) || !(o.lives > 0) || o.state === "over") return null;
     delete o.v;
     return { ...o, maze: o.maze ?? mazeIndex(o.level), pellets: new Set(o.pellets), powers: new Set(o.powers) } as Game;
