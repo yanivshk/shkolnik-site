@@ -124,44 +124,57 @@ export function SiteMenu({ large = false, edgeHandle = false }: {
   }, [edgeHandle]);
   const viaDrag = useRef(false);
   const backdrop = useRef<HTMLDivElement>(null);
-  const handleEl = useRef<HTMLButtonElement>(null);
-  const g = useRef<{ id: number; x0: number; x: number; t: number; t0: number; v: number; W: number; moved: boolean } | null>(null);
+  const handleEl = useRef<HTMLButtonElement>(null); // ידית פתיחה (צמודה לשמאל המסך)
+  const closeEl = useRef<HTMLButtonElement>(null); // ידית סגירה (צמודה לימין התפריט הפתוח)
+  /** mode: open — גוררים ימינה מהקצה השמאלי; close — גוררים שמאלה את התפריט הפתוח (תריס שנסגר מימין לשמאל) */
+  const [dragMode, setDragMode] = useState<"open" | "close">("open");
+  const g = useRef<{ mode: "open" | "close"; id: number; x0: number; x: number; t: number; t0: number; v: number; W: number; moved: boolean } | null>(null);
   const suppressClick = useRef(false);
-  /** מיקום האצבע (x) → התפריט נחשף עד x, הרקע מתכהה לפי ההתקדמות, הידית צמודה לאצבע. כתיבה ישירה ל-DOM, בלי רינדור */
+  /** היסט התפריט לפי מיקום האצבע: 0 = פתוח לגמרי, −W = סגור לגמרי */
+  const offsetOf = (x: number) => { const s = g.current!; return Math.max(-s.W, Math.min(0, s.mode === "open" ? x - s.W : x - s.x0)); };
+  /** כתיבה ישירה ל-DOM (בלי רינדור): התפריט זז עם האצבע, הרקע מתכהה לפי כמה מהתפריט גלוי, הידית צמודה לאצבע */
   const setPos = (x: number) => {
     const s = g.current; if (!s) return;
-    const W = s.W, p = Math.max(0, Math.min(1, x / W));
-    if (scroller.current) scroller.current.style.transform = `translate3d(${Math.min(0, x - W)}px,0,0)`;
+    const tx = offsetOf(x), p = 1 + tx / s.W;
+    if (scroller.current) scroller.current.style.transform = `translate3d(${tx}px,0,0)`;
     if (backdrop.current) backdrop.current.style.opacity = String(0.45 * p);
-    if (handleEl.current) handleEl.current.style.transform = `translate3d(${Math.max(0, x - s.x0)}px,0,0)`;
+    if (s.mode === "open" && handleEl.current) handleEl.current.style.transform = `translate3d(${Math.max(0, x - s.x0)}px,0,0)`;
+    if (s.mode === "close" && closeEl.current) closeEl.current.style.transform = `translate3d(${tx}px,0,0)`;
   };
   useLayoutEffect(() => { if (dragging && g.current) setPos(g.current.x); });
-  const settle = (target: number, done: () => void) => {
+  const clearStyles = () => {
+    for (const el of [scroller.current, handleEl.current, closeEl.current, backdrop.current]) if (el) { el.style.transition = ""; el.style.transform = ""; }
+    if (backdrop.current) backdrop.current.style.opacity = "";
+  };
+  /** שחרור: גלישה עד היעד בעקומת מגירה של iOS, משך לפי המרחק שנשאר */
+  const settle = (targetX: number, done: () => void) => {
     const s = g.current; if (!s) return done();
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const dist = Math.abs(target - s.x) / s.W;
-    const ms = reduce ? 180 : Math.round(220 + 280 * dist); // 220–500ms, לפי המרחק שנשאר
-    const tr = `transform ${ms}ms cubic-bezier(0.32, 0.72, 0, 1)`;
-    for (const el of [scroller.current, handleEl.current]) if (el) el.style.transition = tr;
-    if (backdrop.current) backdrop.current.style.transition = `opacity ${ms}ms cubic-bezier(0.32, 0.72, 0, 1)`;
-    requestAnimationFrame(() => { s.x = target; setPos(target); });
-    setTimeout(() => {
-      for (const el of [scroller.current, handleEl.current, backdrop.current]) if (el) { el.style.transition = ""; el.style.transform = ""; }
-      if (backdrop.current) backdrop.current.style.opacity = "";
-      done();
-    }, ms + 30);
+    const dist = Math.abs(offsetOf(targetX) - offsetOf(s.x)) / s.W;
+    const ms = reduce ? 180 : Math.round(220 + 280 * dist); // 220–500ms
+    const ease = "cubic-bezier(0.32, 0.72, 0, 1)";
+    for (const el of [scroller.current, handleEl.current, closeEl.current]) if (el) el.style.transition = `transform ${ms}ms ${ease}`;
+    if (backdrop.current) backdrop.current.style.transition = `opacity ${ms}ms ${ease}`;
+    requestAnimationFrame(() => { s.x = targetX; setPos(targetX); });
+    setTimeout(done, ms + 30);
+  };
+  const begin = (mode: "open" | "close", e: React.PointerEvent) => {
+    if (g.current) return false;
+    e.preventDefault();
+    (e.currentTarget as Element).setPointerCapture(e.pointerId);
+    if (closeTimer.current) { clearTimeout(closeTimer.current); closeTimer.current = null; }
+    g.current = { mode, id: e.pointerId, x0: e.clientX, x: e.clientX, t: e.timeStamp, t0: e.timeStamp, v: 0, W: window.innerWidth, moved: false };
+    if (scroller.current) { scroller.current.style.transition = "none"; setPos(e.clientX); } // התפריט כבר בנוי — מזיזים מיד
+    setDragMode(mode); setDragging(true);
+    return true;
   };
   const onHandleDown = (e: React.PointerEvent) => {
-    if (g.current) return;
-    e.preventDefault();
-    handleEl.current?.setPointerCapture(e.pointerId);
-    if (closeTimer.current) { clearTimeout(closeTimer.current); closeTimer.current = null; }
+    if (!begin("open", e)) return;
     viaDrag.current = true;
-    g.current = { id: e.pointerId, x0: e.clientX, x: e.clientX, t: e.timeStamp, t0: e.timeStamp, v: 0, W: window.innerWidth, moved: false };
-    if (scroller.current) { scroller.current.style.transition = "none"; setPos(e.clientX); } // התפריט כבר בנוי — מזיזים מיד
-    setShown(false); setOpen(true); setDragging(true);
+    setShown(false); setOpen(true);
   };
-  const onHandleMove = (e: React.PointerEvent) => {
+  const onCloseDown = (e: React.PointerEvent) => { begin("close", e); };
+  const onDragMove = (e: React.PointerEvent) => {
     const s = g.current; if (!s || s.id !== e.pointerId) return;
     const now = e.timeStamp, x = e.clientX, dt = Math.max(1, now - s.t);
     s.v = 0.7 * ((x - s.x) / dt) + 0.3 * s.v; // מהירות (פיקסלים למילישנייה), מוחלקת
@@ -169,19 +182,29 @@ export function SiteMenu({ large = false, edgeHandle = false }: {
     if (Math.abs(x - s.x0) > 6) s.moved = true;
     setPos(x);
   };
-  const onHandleUp = (e: React.PointerEvent) => {
+  /** סגירה מלאה: מסתירים מיד (התפריט כבר מחוץ למסך) ורק אחר כך מנקים את ההיסט — בלי הבזק */
+  const finishClosed = () => {
+    g.current = null; viaDrag.current = false;
+    setDragging(false); setShown(false); setOpen(false);
+    requestAnimationFrame(() => requestAnimationFrame(clearStyles));
+  };
+  const finishOpen = () => { g.current = null; clearStyles(); setDragging(false); setShown(true); };
+  const onDragUp = (e: React.PointerEvent) => {
     const s = g.current; if (!s || s.id !== e.pointerId) return;
     suppressClick.current = true;
-    const now = e.timeStamp, p = s.x / s.W, fresh = now - s.t > 120 ? 0 : s.v;
-    // הטלה: תנועה קצרה ומהירה ימינה (מהירות ממוצעת של כל המחווה מעל 0.5 פיקסל למילישנייה)
-    const fling = s.x - s.x0 > 40 && (s.x - s.x0) / Math.max(1, now - s.t0) > 0.5 && fresh > -0.2;
-    // הקשה בלי גרירה, יותר מחצי מסך (בלי משיכה חזרה), או הטלה → נפתח עד הסוף. אחרת — חוזר
-    const complete = !s.moved || (p > 0.5 && fresh > -0.4) || fling;
-    settle(complete ? s.W : 0, () => {
-      g.current = null; setDragging(false);
-      if (complete) setShown(true);
-      else { viaDrag.current = false; setOpen(false); }
-    });
+    const now = e.timeStamp, fresh = now - s.t > 120 ? 0 : s.v;
+    const dx = s.x - s.x0, avg = dx / Math.max(1, now - s.t0);
+    if (s.mode === "open") {
+      // הקשה, יותר מחצי מסך (בלי משיכה חזרה), או הטלה מהירה ימינה → נפתח עד הסוף. אחרת — חוזר
+      const fling = dx > 40 && avg > 0.5 && fresh > -0.2;
+      const complete = !s.moved || (s.x / s.W > 0.5 && fresh > -0.4) || fling;
+      settle(complete ? s.W : s.x0, complete ? finishOpen : finishClosed);
+    } else {
+      // הקשה, יותר מחצי הדרך שמאלה, או הטלה מהירה שמאלה → נסגר. אחרת — חוזר להיות פתוח
+      const fling = dx < -40 && avg < -0.5 && fresh < 0.2;
+      const complete = !s.moved || (-dx / s.W > 0.5 && fresh < 0.4) || fling;
+      settle(complete ? s.x0 - s.W : s.x0, complete ? finishClosed : finishOpen);
+    }
   };
 
   const [path, setPath] = useState("");
@@ -232,18 +255,18 @@ export function SiteMenu({ large = false, edgeHandle = false }: {
         <svg viewBox="0 0 24 24" className={large ? "h-6 w-6" : "h-5 w-5"} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 7h16M4 12h16M4 17h16" /></svg>
       </button>
 
-      {edgeHandle && mounted && (!open || dragging) && createPortal(
+      {mounted && ((edgeHandle && !open) || dragging) && createPortal(<div ref={backdrop} className="menu-backdrop" aria-hidden />, document.body)}
+      {edgeHandle && mounted && (!open || (dragging && dragMode === "open")) && createPortal(
         <>
-          <div ref={backdrop} className="menu-backdrop" aria-hidden />
           <button
             ref={handleEl}
             type="button"
             className="edge-handle"
             aria-label="פתיחת תפריט — גררו ימינה"
             onPointerDown={onHandleDown}
-            onPointerMove={onHandleMove}
-            onPointerUp={onHandleUp}
-            onPointerCancel={onHandleUp}
+            onPointerMove={onDragMove}
+            onPointerUp={onDragUp}
+            onPointerCancel={onDragUp}
             onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } openMenu(); }}
           >
             <span className="edge-handle-pill">
@@ -252,6 +275,26 @@ export function SiteMenu({ large = false, edgeHandle = false }: {
             </span>
           </button>
         </>,
+        document.body,
+      )}
+
+      {mounted && open && (shown || (dragging && dragMode === "close")) && !(dragging && dragMode === "open") && createPortal(
+        <button
+          ref={closeEl}
+          type="button"
+          className="edge-handle edge-handle-close"
+          aria-label="סגירת התפריט — גררו שמאלה"
+          onPointerDown={onCloseDown}
+          onPointerMove={onDragMove}
+          onPointerUp={onDragUp}
+          onPointerCancel={onDragUp}
+          onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } closeMenu(); }}
+        >
+          <span className="edge-handle-pill">
+            <span className="edge-handle-grip" aria-hidden />
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 6l-6 6 6 6" /></svg>
+          </span>
+        </button>,
         document.body,
       )}
 

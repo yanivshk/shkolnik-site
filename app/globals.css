@@ -362,9 +362,10 @@ html.game-touch, html.game-touch body { overscroll-behavior: none; -webkit-user-
 .tiles-root[data-state="drag"] .tile-shine { animation: none; }
 .tiles-idle { visibility: hidden; }
 .menu-backdrop { position: fixed; inset: 0; z-index: 79; background: #0b1a3f; opacity: 0; pointer-events: none; }
-.edge-handle { position: fixed; left: 0; top: 56%; z-index: 84; width: 52px; height: 104px; margin-top: -52px; display: grid; place-items: center start; padding-left: 6px;
+/* direction: ltr — כדי ש"start" יהיה תמיד שמאל, והלשונית צמודה ממש לקצה המסך (בדף RTL היא נדחפה פנימה) */
+.edge-handle { position: fixed; left: 0; top: 56%; z-index: 84; width: 52px; height: 104px; margin-top: -52px; display: grid; place-items: center start; padding: 0; direction: ltr;
   touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-tap-highlight-color: transparent; cursor: grab; }
-.edge-handle-pill { position: relative; display: grid; place-items: center; width: 30px; height: 84px; border-radius: 0 20px 20px 0; margin-left: -6px; color: #13306e;
+.edge-handle-pill { position: relative; display: grid; place-items: center; width: 30px; height: 84px; border-radius: 0 20px 20px 0; color: #13306e;
   background: linear-gradient(180deg, rgba(255,255,255,.92), rgba(238,243,252,.92)); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   box-shadow: inset -1px 0 0 rgba(255,255,255,.9), inset 0 0 0 1px rgba(29,74,168,.14), 6px 10px 24px -10px rgba(19,48,110,.55);
   transition: width 200ms var(--ease-out), box-shadow 200ms var(--ease-out); }
@@ -376,3 +377,9 @@ html.game-touch, html.game-touch body { overscroll-behavior: none; -webkit-user-
 .edge-handle-pill { animation: edge-peek 900ms var(--ease-out) 1400ms 2; }
 @keyframes edge-peek { 0%, 100% { translate: 0 0; } 40% { translate: 7px 0; } }
 @media (prefers-reduced-motion: reduce) { .edge-handle-pill { animation: none; } }
+
+/* ידית הסגירה: אותה לשונית, צמודה לימין התפריט הפתוח — גוררים שמאלה והתפריט נאסף איתה */
+.edge-handle-close { left: auto; right: 0; z-index: 85; place-items: center end; }
+.edge-handle-close .edge-handle-pill { border-radius: 20px 0 0 20px; box-shadow: inset 1px 0 0 rgba(255,255,255,.9), inset 0 0 0 1px rgba(29,74,168,.14), -6px 10px 24px -10px rgba(19,48,110,.55); animation: none; }
+.edge-handle-close .edge-handle-pill::before { left: auto; right: 0; border-radius: 3px 0 0 3px; }
+.edge-handle-close:active .edge-handle-pill { width: 36px; }
