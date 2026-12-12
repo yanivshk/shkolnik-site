@@ -363,7 +363,8 @@ html.game-touch, html.game-touch body { overscroll-behavior: none; -webkit-user-
 .tiles-idle { visibility: hidden; }
 .menu-backdrop { position: fixed; inset: 0; z-index: 79; background: #0b1a3f; opacity: 0; pointer-events: none; }
 /* direction: ltr — כדי ש"start" יהיה תמיד שמאל, והלשונית צמודה ממש לקצה המסך (בדף RTL היא נדחפה פנימה) */
-.edge-handle { position: fixed; left: 0; top: 56%; z-index: 84; width: 52px; height: 104px; margin-top: -52px; display: grid; place-items: center start; padding: 0; direction: ltr;
+/* גובה נוח לאגודל: 70% מגובה המסך, אבל תמיד מעל באנר "רק מכבי" וסרגל הניווט התחתון */
+.edge-handle { position: fixed; left: 0; top: min(70%, calc(100% - 232px)); z-index: 84; width: 52px; height: 104px; margin-top: -52px; display: grid; place-items: center start; padding: 0; direction: ltr;
   touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-tap-highlight-color: transparent; cursor: grab; }
 /* הלשונית: זכוכית לבנה מוגבהת עם צל שכבתי עמוק (נראית "מעל" האתר), פס זהב זוהר, הילת זהב נושמת וברק שעובר עליה מדי פעם */
 .edge-handle-pill { position: relative; display: grid; place-items: center; width: 32px; height: 92px; border-radius: 0 22px 22px 0; color: #1d4aa8; overflow: hidden; isolation: isolate;
