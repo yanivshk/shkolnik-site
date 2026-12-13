@@ -1,4 +1,5 @@
 import { CONTACT_EMAIL, MARKETS_TOP_ORDER, OWNER_FULL_NAME, SITE_URL, STOCKS, WORLD_CLOCKS, quoteLink } from "@/lib/config";
+import { NavArrows } from "@/components/nav-arrows";
 import { getAINews, getFx, getIsraelNews, getMarkets, getSportsNews, getTeslaNews, getTeslaQuote } from "@/lib/data";
 import { formatPct, hebrewDate } from "@/lib/format";
 import type { Quote } from "@/lib/types";
@@ -85,14 +86,14 @@ export default async function Home() {
                 שקולניק<span className="text-gold-deep">.</span>
               </span>
               <MaccabiLogo className="h-7 w-7" />
-              <RakMaccabi variant="blue" className="hidden min-[360px]:inline-flex max-[359px]:!hidden" />
+              
             </a>
             <ShareButton className="h-8 w-8" />
           </div>
           <div className="flex items-center gap-3">
             <span className="hidden text-[12px] text-muted sm:inline">{hebrewDate()}</span>
-            <span className="hidden h-4 w-px bg-line sm:block" />
             <Clock />
+            <NavArrows size={32} />
             <SiteMenu button={false} />
           </div>
         </div>

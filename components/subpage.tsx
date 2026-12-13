@@ -1,4 +1,5 @@
 import { MaccabiLogo, RealBasketball, RealSoccerBall } from "@/components/maccabi";
+import { NavArrows } from "@/components/nav-arrows";
 import { SiteMenu } from "@/components/site-menu";
 import { ShareButton } from "@/components/share-button";
 
@@ -40,10 +41,7 @@ export function SubPage({ title, subtitle, eyebrow, stats, children, jsonLd, com
     <>
       {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />}
       <header className="mx-auto flex max-w-3xl items-center justify-between px-4" style={{ paddingTop: "calc(16px + env(safe-area-inset-top, 0px))" }}>
-        <a href="/" className="flex items-center gap-2 text-[14px] font-bold text-royal">
-          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-          לעמוד הבית
-        </a>
+        <NavArrows />
         <span className="flex items-center gap-2">
           <MaccabiLogo className="h-9 w-9" />
           <ShareButton />
@@ -173,10 +171,7 @@ export function ProfileArticle({ name, nameEn, eyebrow, headline, paragraphs }: 
   return (
     <>
       <header className="mx-auto flex max-w-3xl items-center justify-between px-4" style={{ paddingTop: "calc(16px + env(safe-area-inset-top, 0px))" }}>
-        <a href="/" className="flex items-center gap-2 text-[14px] font-bold text-royal">
-          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-          לעמוד הבית
-        </a>
+        <NavArrows />
         <span className="flex items-center gap-2">
           <MaccabiLogo className="h-9 w-9" />
           <ShareButton />

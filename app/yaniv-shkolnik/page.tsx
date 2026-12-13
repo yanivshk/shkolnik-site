@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { NavArrows } from "@/components/nav-arrows";
 import { shareTitle } from "@/lib/share";
 import { CONTACT_EMAIL, OWNER_FULL_NAME, OWNER_FULL_NAME_EN, SITE_URL } from "@/lib/config";
 import { MaccabiLogo, RakMaccabi, RealBasketball, RealSoccerBall } from "@/components/maccabi";
@@ -70,10 +71,7 @@ export default function YanivShkolnikArticle() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd) }} />
 
       <header className="mx-auto flex max-w-3xl items-center justify-between px-4 pt-5">
-        <a href="/" className="flex items-center gap-2 text-[14px] font-bold text-royal">
-          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-          לעמוד הבית
-        </a>
+        <NavArrows />
         <span className="flex items-center gap-2">
           <RakMaccabi variant="blue" />
           <MaccabiLogo className="h-9 w-9" />
