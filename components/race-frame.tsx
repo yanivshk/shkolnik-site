@@ -102,7 +102,8 @@ export function RaceFrame<G>({ a }: { a: RaceAdapter<G> }) {
         }
         const en = a.engine(g); sound.current?.engine(en.k, en.on, en.boost);
       } else sound.current?.engine(0, false);
-      ctx.setTransform(canvas.current!.width / a.W, 0, 0, canvas.current!.height / a.H, 0, 0);
+      const cv = canvas.current; if (!cv) return; // העמוד כבר נסגר
+      ctx.setTransform(cv.width / a.W, 0, 0, cv.height / a.H, 0, 0);
       a.render(ctx, g, now / 1000);
       const h = a.hud(g), key = `${h.score}|${h.level}|${h.lives}`;
       if (key !== lastHud) {
