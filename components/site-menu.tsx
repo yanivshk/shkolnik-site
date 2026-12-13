@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
 import { ShareButton } from "@/components/share-button";
 import { ScrollTrack } from "@/components/scroll-track";
 
@@ -111,6 +112,12 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
     if (closeTimer.current) { clearTimeout(closeTimer.current); closeTimer.current = null; }
     if (open) setShown(true); else setOpen(true);
   };
+  /* ---------- "תריס" = צעד אחד אחורה: בתוך אריח → התפריט הראשי; מהתפריט הראשי → עמוד הבית ---------- */
+  const router = useRouter();
+  const openRef = useRef(false);
+  useEffect(() => { openRef.current = open; }, [open]);
+  const onSubpage = () => (location.pathname.replace(/\/$/, "") || "/") !== "/";
+  const goHome = useCallback(() => router.push("/"), [router]);
   const closeMenu = useCallback(() => { setShown(false); closeTimer.current = setTimeout(() => { viaDrag.current = false; setOpen(false); }, 200); }, []);
   useEffect(() => {
     if (!open || viaDrag.current) return;
@@ -130,6 +137,23 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
     return () => clearTimeout(t);
   }, [edgeHandle]);
   const viaDrag = useRef(false);
+  // החלקה אחורה של הדפדפן (למשל מקצה המסך באייפון) בתוך אריח: קודם פותחת את התפריט הראשי, ורק אחר כך חוזרת לעמוד הבית.
+  // מוסיפים רשומת היסטוריה "שומרת" לאותה כתובת; כשהיא נשלפת — פותחים את התפריט במקום לעזוב את העמוד.
+  useEffect(() => {
+    if (!edgeHandle || !onSubpage()) return;
+    const here = location.pathname;
+    const guard = () => { if (location.pathname === here && !history.state?.sbGuard) history.pushState({ ...(history.state ?? {}), sbGuard: 1 }, "", location.href); };
+    const t = setTimeout(guard, 300);
+    const onPop = () => {
+      if (location.pathname !== here || history.state?.sbGuard) return;
+      if (openRef.current) { setTimeout(() => router.push("/"), 40); return; } // אחרי שהנתב של Next מסיים לטפל בחזרה
+      // באמצע משחק (שליטה במגע פעילה) — לא פותחים תפריט מעל המשחק; רק מחזירים את הרשומה השומרת
+      if (!document.documentElement.classList.contains("game-touch")) { viaDrag.current = false; setOpen(true); }
+      setTimeout(guard, 60);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => { clearTimeout(t); window.removeEventListener("popstate", onPop); };
+  }, [edgeHandle, router]);
   const backdrop = useRef<HTMLDivElement>(null);
   const handleEl = useRef<HTMLButtonElement>(null); // ידית פתיחה (צמודה לשמאל המסך)
   const closeEl = useRef<HTMLButtonElement>(null); // ידית סגירה (צמודה לימין התפריט הפתוח)
@@ -210,7 +234,7 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
       // הקשה, יותר מחצי הדרך שמאלה, או הטלה מהירה שמאלה → נסגר. אחרת — חוזר להיות פתוח
       const fling = dx < -40 && avg < -0.5 && fresh < 0.2;
       const complete = !s.moved || (-dx / s.W > 0.5 && fresh < 0.4) || fling;
-      settle(complete ? s.x0 - s.W : s.x0, complete ? finishClosed : finishOpen);
+      settle(complete ? s.x0 - s.W : s.x0, complete ? () => { finishClosed(); if (onSubpage()) goHome(); } : finishOpen);
     }
   };
 
@@ -291,12 +315,12 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
           ref={closeEl}
           type="button"
           className="edge-handle edge-handle-close"
-          aria-label="סגירת התפריט — גררו שמאלה"
+          aria-label="חזרה אחורה — גררו שמאלה"
           onPointerDown={onCloseDown}
           onPointerMove={onDragMove}
           onPointerUp={onDragUp}
           onPointerCancel={onDragUp}
-          onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } closeMenu(); }}
+          onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } closeMenu(); if (onSubpage()) goHome(); }}
         >
           <span className="edge-handle-glow" aria-hidden />
           <span className="edge-handle-pill">
