@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { ShareButton } from "@/components/share-button";
@@ -98,6 +98,69 @@ function Ico({ d, className }: { d: string; className: string }) {
 }
 
 /** כפתור תפריט (☰) שפותח מסך אריחים מלא: כל הדפים לפי נושא, הדף הנוכחי מסומן. יציאה: "לעמוד הבית", כפתור הבית, Escape או מעבר לדף */
+/** גוף התפריט (כל האריחים) — ממוזכר: לא נבנה מחדש בכל שינוי מצב של הגרירה, כדי שתחילת המשיכה תהיה מיידית */
+const MenuBody = memo(function MenuBody({ navRef, path, onPick }: { navRef: React.RefObject<HTMLElement | null>; path: string; onPick: () => void }) {
+  return (
+    <nav ref={navRef} className="menu-nav relative mx-auto max-w-xl px-4 pb-28" style={{ paddingTop: "calc(16px + env(safe-area-inset-top, 0px))" }}>
+      <div className="menu-group mb-4 flex items-center justify-between gap-2" style={{ ["--d" as string]: "0ms" }}>
+        <a href="/" className="flex items-center gap-2 text-[15px] font-bold text-royal">
+          <Ico d="M5 12h14M13 6l6 6-6 6" className="h-4 w-4" />
+          לעמוד הבית
+        </a>
+        {/* בית ושיתוף: קפסולה אחת, מרווח נוח ומפריד דק ביניהם */}
+        <span className="flex items-center gap-2.5 rounded-[20px] bg-white/70 p-1.5 shadow-[0_10px_24px_-18px_rgba(19,48,110,.7)] ring-1 ring-royal/10">
+          <ShareButton className="h-11 w-11" look="rounded-[15px] bg-white text-royal shadow-[inset_0_0_0_1px_rgba(29,74,168,.12)]" />
+          <span className="h-7 w-px bg-gradient-to-b from-transparent via-royal/25 to-transparent" aria-hidden />
+          <a href="/" aria-label="מסך הבית" className="grid h-11 w-11 place-items-center rounded-[15px] bg-white text-royal shadow-[inset_0_0_0_1px_rgba(29,74,168,.12)]">
+            <Ico d="M3 11 12 4l9 7v9H3zM9 20v-6h6v6" className="h-[26px] w-[26px]" />
+          </a>
+        </span>
+      </div>
+
+      {GROUPS.map((g, gi) => {
+        const gt = TINT[g.tint];
+        return (
+          <section key={g.title} className="menu-group mb-5" aria-label={g.title} style={{ ["--d" as string]: `${STAGGER[Math.min(gi + 1, STAGGER.length - 1)]}ms` }}>
+            <h2 className={`mb-3 flex items-center gap-2 px-1 font-black ${g.tint === "family" ? "text-[17px]" : "text-[26px] leading-tight"}`} style={{ color: gt.ink }}>
+              {g.title}
+              <span className="h-px flex-1" style={{ background: `linear-gradient(90deg, transparent, ${gt.glow})` }} />
+              <span className="text-[13px] font-bold text-faint">{g.items.length}</span>
+            </h2>
+            <div className="grid grid-cols-3 gap-3">
+              {g.items.map((it) => {
+                const t = TINT[it.tint ?? g.tint];
+                const cur = path === it.href;
+                return (
+                  <a
+                    key={it.href}
+                    href={it.href}
+                    // קישור חיצוני נפתח בלשונית חדשה — התפריט נשאר פתוח, כך שבחזרה לאתר רואים אותו
+                    onClick={() => { if (!it.external) onPick(); }}
+                    {...(it.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                    aria-current={cur ? "page" : undefined}
+                    className={`tile tile-light tile-raised relative flex min-h-[140px] flex-col justify-between overflow-hidden rounded-[22px] p-3 ${cur ? "tile-cur" : ""}`}
+                    style={{ ["--ink" as string]: t.ink, ["--tint" as string]: t.bg, ["--glow" as string]: t.glow }}
+                  >
+                    <span className="tile-shine" aria-hidden />
+                    <span className="flex items-start justify-between">
+                      <span className="tile-orb grid h-12 w-12 place-items-center rounded-2xl"><Ico d={ICON[it.href] ?? (it.external ? ICON["/hebrew-calendar"] : PERSON)} className="h-6 w-6" /></span>
+                      {cur ? <span className="rounded-full bg-gold px-1.5 py-0.5 text-[9.5px] font-black text-navy">כאן</span> : <span className="tile-arrow text-[13px]" aria-hidden>↖</span>}
+                    </span>
+                    <span className="relative">
+                      <span className="block text-[17.5px] font-black leading-[1.15] text-ink">{it.name ?? label(it.href)}</span>
+                      {HINT[it.href] && <span className="tile-hint mt-1 inline-flex items-center gap-1 text-[11.5px] font-bold"><span className="tile-dot" />{HINT[it.href]}</span>}
+                    </span>
+                  </a>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
+    </nav>
+  );
+});
+
 export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
   /** כפתור גדול ובולט יותר */ large?: boolean;
   /** ידית משיכה ("תריס") בצד שמאל: גוררים ימינה והתפריט נפתח יחד עם האצבע — פעילה כברירת מחדל בכל העמודים */ edgeHandle?: boolean;
@@ -116,6 +179,20 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
   const router = useRouter();
   const openRef = useRef(false);
   useEffect(() => { openRef.current = open; }, [open]);
+  // כשהתפריט נפתח (או נגרר) הוא מכסה את העמוד — עוצרים את אנימציות העמוד שמתחת דרך ה-API (בלי חישוב סגנון מחדש),
+  // וממשיכים אותן כשהתפריט נסגר. כך הגרירה עצמה חלקה יותר והסוללה נחסכת
+  const paused = useRef<Animation[]>([]);
+  const pausePage = useCallback(() => {
+    if (paused.current.length || typeof document.getAnimations !== "function") return;
+    paused.current = document.getAnimations().filter((an) => {
+      const t = (an.effect as KeyframeEffect | null)?.target as Element | null;
+      return an.playState === "running" && !!t && !t.closest(".tiles-root, .edge-handle, .menu-edge, .scroll-cue");
+    });
+    for (const an of paused.current) an.pause();
+  }, []);
+  const resumePage = useCallback(() => { for (const an of paused.current) { try { an.play(); } catch { /* ignore */ } } paused.current = []; }, []);
+  useEffect(() => { if (open) { pausePage(); if (onSubpage()) router.prefetch("/"); } else resumePage(); }, [open, pausePage, resumePage, router]); // באריח: עמוד הבית נטען מראש — החזרה דרך התריס מיידית
+  useEffect(() => () => resumePage(), [resumePage]);
   const onSubpage = () => (location.pathname.replace(/\/$/, "") || "/") !== "/";
   const goHome = useCallback(() => router.push("/"), [router]);
   const closeMenu = useCallback(() => { setShown(false); closeTimer.current = setTimeout(() => { viaDrag.current = false; setOpen(false); }, 200); }, []);
@@ -155,46 +232,94 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
     return () => { clearTimeout(t); window.removeEventListener("popstate", onPop); };
   }, [edgeHandle, router]);
   const backdrop = useRef<HTMLDivElement>(null);
+  const navEl = useRef<HTMLElement>(null);
+  const edgeEl = useRef<HTMLDivElement>(null);
   const handleEl = useRef<HTMLButtonElement>(null); // ידית פתיחה (צמודה לשמאל המסך)
   const closeEl = useRef<HTMLButtonElement>(null); // ידית סגירה (צמודה לימין התפריט הפתוח)
   /** mode: open — גוררים ימינה מהקצה השמאלי; close — גוררים שמאלה את התפריט הפתוח (תריס שנסגר מימין לשמאל) */
   const [dragMode, setDragMode] = useState<"open" | "close">("open");
   const g = useRef<{ mode: "open" | "close"; id: number; x0: number; x: number; t: number; t0: number; v: number; W: number; moved: boolean } | null>(null);
   const suppressClick = useRef(false);
-  /** היסט התפריט לפי מיקום האצבע: 0 = פתוח לגמרי, −W = סגור לגמרי */
-  const offsetOf = (x: number) => { const s = g.current!; return Math.max(-s.W, Math.min(0, s.mode === "open" ? x - s.W : x - s.x0)); };
-  /** כתיבה ישירה ל-DOM (בלי רינדור): התפריט זז עם האצבע, הרקע מתכהה לפי כמה מהתפריט גלוי, הידית צמודה לאצבע */
-  const setPos = (x: number) => {
+  /** היסט התפריט לפי מיקום האצבע: 0 = פתוח לגמרי, −W = סגור לגמרי. מעבר לקצוות — "גומייה" עם התנגדות */
+  const rubber = (d: number) => 40 * (1 - 1 / (d / 160 + 1));
+  const offsetOf = (x: number) => {
+    const s = g.current!; const raw = s.mode === "open" ? x - s.W : x - s.x0;
+    return raw > 0 ? rubber(raw) : raw < -s.W ? -s.W - rubber(-s.W - raw) : raw;
+  };
+  const curTx = useRef(0);
+  const groupsEl = useRef<HTMLElement[]>([]);
+  const willOpen = useRef<boolean | null>(null);
+  /**
+   * כתיבה ישירה ל-DOM (בלי רינדור), רק transform ו-opacity:
+   * התפריט זז עם האצבע; התוכן שבתוכו מפגר מעט אחריו (פרלקסה) והקבוצות נכנסות בזו אחר זו לפי ההתקדמות;
+   * הרקע מתכהה; "תפר" זהב זוהר בקצה התפריט; הידית נמתחת ומאירה כשהשחרור יפתח.
+   */
+  const applyTx = (tx: number) => {
     const s = g.current; if (!s) return;
-    const tx = offsetOf(x), p = 1 + tx / s.W;
+    curTx.current = tx;
+    const p = Math.max(0, Math.min(1, 1 + tx / s.W)), q = 1 - p, over = Math.max(0, tx);
     if (scroller.current) scroller.current.style.transform = `translate3d(${tx}px,0,0)`;
-    if (backdrop.current) backdrop.current.style.opacity = String(0.45 * p);
-    if (s.mode === "open" && handleEl.current) handleEl.current.style.transform = `translate3d(${Math.max(0, x - s.x0)}px,0,0)`;
-    if (s.mode === "close" && closeEl.current) closeEl.current.style.transform = `translate3d(${tx}px,0,0)`;
+    if (backdrop.current) backdrop.current.style.opacity = String(0.42 * p);
+    // התוכן: מפגר מעט אחרי התפריט, מתבהר לפי ההתקדמות (גם בסגירה — כמו פתיחה הפוכה), ובמשיכת יתר "נדחס" אחורה
+    if (navEl.current) {
+      navEl.current.style.transform = `translate3d(${-q * 34 - over * 0.3}px,0,0) scale(${(0.965 + 0.035 * p) * (1 - over * 0.0007)})`;
+      navEl.current.style.opacity = String(0.55 + 0.45 * p);
+    }
+    // כל קבוצה נכנסת בחלון התקדמות משלה: [0.12+0.07i, 0.5+0.07i]
+    groupsEl.current.forEach((el, i) => {
+      const k = Math.max(0, Math.min(1, (p - (0.12 + 0.07 * i)) / 0.38)), e = 1 - (1 - k) ** 3;
+      el.style.transform = `translate3d(${-(1 - e) * 20 - (i === 0 ? over * 0.3 : 0)}px,0,0)`;
+      el.style.opacity = String(e);
+    });
+    // קצה התפריט: דהייה פנימית (התוכן נגמר ברכות), קו זהב דק, וצל שהתפריט מטיל על העמוד
+    if (edgeEl.current) {
+      edgeEl.current.style.transform = `translate3d(${s.W + tx}px,0,0)`;
+      edgeEl.current.style.setProperty("--seam", String(Math.min(1, Math.sin(Math.PI * Math.min(p, 1)) * 0.75 + (willOpen.current ? 0.25 : 0) + (over > 0 ? 0.2 : 0))));
+      edgeEl.current.style.setProperty("--shade", String(Math.min(1, 0.25 + p * 1.2)));
+      edgeEl.current.style.opacity = p > 0.004 && p < 0.999 || over > 0 ? "1" : "0";
+    }
+    // הלשונית צמודה לקצה התפריט (גם במשיכה מעבר לסוף — אז היא "נמעכת" מעט)
+    if (s.mode === "open" && handleEl.current) {
+      handleEl.current.style.transform = `translate3d(${Math.max(0, s.W + tx)}px,0,0) scaleX(${over > 0 ? Math.max(0.86, 1 - over / 300) : 1})`;
+      handleEl.current.style.setProperty("--pull", String(Math.min(1, p * 2)));
+    }
+    if (s.mode === "close" && closeEl.current) { closeEl.current.style.transform = `translate3d(${Math.min(0, tx)}px,0,0)`; closeEl.current.style.setProperty("--pull", String(Math.min(1, q * 2))); }
   };
-  useLayoutEffect(() => { if (dragging && g.current) setPos(g.current.x); });
+  const setPos = (x: number) => { const s = g.current; if (!s) return; s.x = x; applyTx(offsetOf(x)); };
+  useLayoutEffect(() => { if (dragging && g.current && !springRaf.current) setPos(g.current.x); });
   const clearStyles = () => {
-    for (const el of [scroller.current, handleEl.current, closeEl.current, backdrop.current]) if (el) { el.style.transition = ""; el.style.transform = ""; }
-    if (backdrop.current) backdrop.current.style.opacity = "";
+    for (const el of [scroller.current, handleEl.current, closeEl.current, backdrop.current, navEl.current, edgeEl.current, ...groupsEl.current]) if (el) { el.style.transition = ""; el.style.transform = ""; el.style.opacity = ""; }
+    handleEl.current?.style.removeProperty("--pull"); closeEl.current?.style.removeProperty("--pull");
+    handleEl.current?.classList.remove("will-open"); closeEl.current?.classList.remove("will-open");
   };
-  /** שחרור: גלישה עד היעד בעקומת מגירה של iOS, משך לפי המרחק שנשאר */
-  const settle = (targetX: number, done: () => void) => {
+  /** שחרור: קפיץ פיזיקלי שממשיך את מהירות האצבע — בלי זמן קבוע; עוצר כשהגיע ליעד ונרגע */
+  const springRaf = useRef(0);
+  const settle = (targetTx: number, v0: number, done: () => void) => {
     const s = g.current; if (!s) return done();
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const dist = Math.abs(offsetOf(targetX) - offsetOf(s.x)) / s.W;
-    const ms = reduce ? 180 : Math.round(220 + 280 * dist); // 220–500ms
-    const ease = "cubic-bezier(0.32, 0.72, 0, 1)";
-    for (const el of [scroller.current, handleEl.current, closeEl.current]) if (el) el.style.transition = `transform ${ms}ms ${ease}`;
-    if (backdrop.current) backdrop.current.style.transition = `opacity ${ms}ms ${ease}`;
-    requestAnimationFrame(() => { s.x = targetX; setPos(targetX); });
-    setTimeout(done, ms + 30);
+    const k = reduce ? 900 : 380, c = reduce ? 60 : 2 * Math.sqrt(k) * 0.88; // מעט פחות מריסון קריטי — נחיתה רכה עם "נשימה" קטנה
+    let x = curTx.current, v = reduce ? 0 : Math.max(-6000, Math.min(6000, v0 * 1000)), last = performance.now();
+    cancelAnimationFrame(springRaf.current);
+    const stepF = (now: number) => {
+      const dt = Math.min(1 / 30, (now - last) / 1000); last = now;
+      for (let i = 0; i < 4; i++) { const h = dt / 4, acc = -k * (x - targetTx) - c * v; v += acc * h; x += v * h; }
+      // לא עוברים את הקצה הסגור (אין מה להראות שם)
+      if (x < -s.W - 2) { x = -s.W; v = 0; }
+      applyTx(x);
+      if (Math.abs(x - targetTx) < 0.4 && Math.abs(v) < 12) { applyTx(targetTx); springRaf.current = 0; done(); return; }
+      springRaf.current = requestAnimationFrame(stepF);
+    };
+    springRaf.current = requestAnimationFrame(stepF);
   };
   const begin = (mode: "open" | "close", e: React.PointerEvent) => {
     if (g.current) return false;
     e.preventDefault();
+    if (springRaf.current) { cancelAnimationFrame(springRaf.current); springRaf.current = 0; }
+    willOpen.current = null;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     if (closeTimer.current) { clearTimeout(closeTimer.current); closeTimer.current = null; }
     g.current = { mode, id: e.pointerId, x0: e.clientX, x: e.clientX, t: e.timeStamp, t0: e.timeStamp, v: 0, W: window.innerWidth, moved: false };
+    groupsEl.current = scroller.current ? Array.from(scroller.current.querySelectorAll<HTMLElement>(".menu-group")) : [];
     if (scroller.current) { scroller.current.style.transition = "none"; setPos(e.clientX); } // התפריט כבר בנוי — מזיזים מיד
     setDragMode(mode); setDragging(true);
     return true;
@@ -207,11 +332,24 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
   const onCloseDown = (e: React.PointerEvent) => { begin("close", e); };
   const onDragMove = (e: React.PointerEvent) => {
     const s = g.current; if (!s || s.id !== e.pointerId) return;
-    const now = e.timeStamp, x = e.clientX, dt = Math.max(1, now - s.t);
-    s.v = 0.7 * ((x - s.x) / dt) + 0.3 * s.v; // מהירות (פיקסלים למילישנייה), מוחלקת
-    s.x = x; s.t = now;
-    if (Math.abs(x - s.x0) > 6) s.moved = true;
-    setPos(x);
+    const native = e.nativeEvent as PointerEvent;
+    const pts = native.getCoalescedEvents?.().length ? native.getCoalescedEvents() : [native];
+    for (const pt of pts) {
+      const now = pt.timeStamp || e.timeStamp, x = pt.clientX, dt = Math.max(1, now - s.t);
+      s.v = 0.7 * ((x - s.x) / dt) + 0.3 * s.v; // מהירות (פיקסלים למילישנייה), מוחלקת
+      s.x = x; s.t = now;
+    }
+    if (Math.abs(s.x - s.x0) > 6) s.moved = true;
+    setPos(s.x);
+    // משוב סף: הידית מאירה (ורטט קצר בטלפונים שתומכים) כשהשחרור כבר יפתח/יסגור
+    // סף עם היסטרזיס: נדלק מעל 50%, נכבה רק מתחת ל-42% — בלי הבהובים סביב הסף
+    const prog = s.mode === "open" ? s.x / s.W : -(s.x - s.x0) / s.W;
+    const will = willOpen.current ? prog > 0.42 : prog > 0.5;
+    if (will !== willOpen.current) {
+      if (willOpen.current !== null && will) navigator.vibrate?.(8);
+      willOpen.current = will;
+      (s.mode === "open" ? handleEl.current : closeEl.current)?.classList.toggle("will-open", will);
+    }
   };
   /** סגירה מלאה: מסתירים מיד (התפריט כבר מחוץ למסך) ורק אחר כך מנקים את ההיסט — בלי הבזק */
   const finishClosed = () => {
@@ -227,18 +365,18 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
     const dx = s.x - s.x0, avg = dx / Math.max(1, now - s.t0);
     if (s.mode === "open") {
       // הקשה, יותר מחצי מסך (בלי משיכה חזרה), או הטלה מהירה ימינה → נפתח עד הסוף. אחרת — חוזר
-      const fling = dx > 40 && avg > 0.5 && fresh > -0.2;
-      const complete = !s.moved || (s.x / s.W > 0.5 && fresh > -0.4) || fling;
-      settle(complete ? s.W : s.x0, complete ? finishOpen : finishClosed);
+      // הטלה מהירה מכריעה בכל מקום; אחרת — לפי הסף (עם ההיסטרזיס של המשוב)
+      const complete = !s.moved || (Math.abs(fresh) > 0.4 ? fresh > 0 : (willOpen.current ?? s.x / s.W > 0.5)) || (dx > 40 && avg > 0.5 && fresh > -0.2);
+      settle(complete ? 0 : -s.W, complete ? Math.max(fresh, 0) : Math.min(fresh, 0), complete ? finishOpen : finishClosed);
     } else {
       // הקשה, יותר מחצי הדרך שמאלה, או הטלה מהירה שמאלה → נסגר. אחרת — חוזר להיות פתוח
-      const fling = dx < -40 && avg < -0.5 && fresh < 0.2;
-      const complete = !s.moved || (-dx / s.W > 0.5 && fresh < 0.4) || fling;
-      settle(complete ? s.x0 - s.W : s.x0, complete ? () => { finishClosed(); if (onSubpage()) goHome(); } : finishOpen);
+      const complete = !s.moved || (Math.abs(fresh) > 0.4 ? fresh < 0 : (willOpen.current ?? -dx / s.W > 0.5)) || (dx < -40 && avg < -0.5 && fresh < 0.2);
+      settle(complete ? -s.W : 0, complete ? Math.min(fresh, 0) : Math.max(fresh, 0), complete ? () => { finishClosed(); if (onSubpage()) goHome(); } : finishOpen);
     }
   };
 
   const [path, setPath] = useState("");
+  const pickTile = useCallback(() => { setShown(false); setOpen(false); }, []);
   // מחוון גלילה: כמה מהתפריט נגלל (0–1), והאם יש בכלל מה לגלול
   const scroller = useRef<HTMLDivElement>(null);
   const [prog, setProg] = useState(0);
@@ -287,6 +425,7 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
       </button>}
 
       {mounted && ((edgeHandle && !open) || dragging) && createPortal(<div ref={backdrop} className="menu-backdrop" aria-hidden />, document.body)}
+      {mounted && edgeHandle && createPortal(<div ref={edgeEl} className="menu-edge" aria-hidden><span className="menu-edge-fade" /><span className="menu-edge-seam" /><span className="menu-edge-shade" /></div>, document.body)}
       {edgeHandle && mounted && (!open || (dragging && dragMode === "open")) && createPortal(
         <>
           <button
@@ -334,63 +473,7 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
       {(open || premount) && createPortal(
         <div ref={scroller} onScroll={measure} data-state={dragging ? "drag" : shown ? "open" : "closed"} aria-hidden={open ? undefined : true} className={`${open ? "" : "tiles-idle "}tiles-root fixed inset-0 z-[80] overflow-y-auto overscroll-contain text-ink`} role="dialog" aria-modal="true" aria-label="כל הדפים" dir="rtl">
           <div className="tiles-aura" aria-hidden />
-          <nav className="relative mx-auto max-w-xl px-4 pb-28" style={{ paddingTop: "calc(16px + env(safe-area-inset-top, 0px))" }}>
-            <div className="menu-group mb-4 flex items-center justify-between gap-2" style={{ ["--d" as string]: "0ms" }}>
-              <a href="/" className="flex items-center gap-2 text-[15px] font-bold text-royal">
-                <Ico d="M5 12h14M13 6l6 6-6 6" className="h-4 w-4" />
-                לעמוד הבית
-              </a>
-              {/* בית ושיתוף: קפסולה אחת, מרווח נוח ומפריד דק ביניהם */}
-              <span className="flex items-center gap-2.5 rounded-[20px] bg-white/70 p-1.5 shadow-[0_10px_24px_-18px_rgba(19,48,110,.7)] ring-1 ring-royal/10">
-                <ShareButton className="h-11 w-11" look="rounded-[15px] bg-white text-royal shadow-[inset_0_0_0_1px_rgba(29,74,168,.12)]" />
-                <span className="h-7 w-px bg-gradient-to-b from-transparent via-royal/25 to-transparent" aria-hidden />
-                <a href="/" aria-label="מסך הבית" className="grid h-11 w-11 place-items-center rounded-[15px] bg-white text-royal shadow-[inset_0_0_0_1px_rgba(29,74,168,.12)]">
-                  <Ico d="M3 11 12 4l9 7v9H3zM9 20v-6h6v6" className="h-[26px] w-[26px]" />
-                </a>
-              </span>
-            </div>
-
-            {GROUPS.map((g, gi) => {
-              const gt = TINT[g.tint];
-              return (
-                <section key={g.title} className="menu-group mb-5" aria-label={g.title} style={{ ["--d" as string]: `${STAGGER[Math.min(gi + 1, STAGGER.length - 1)]}ms` }}>
-                  <h2 className={`mb-3 flex items-center gap-2 px-1 font-black ${g.tint === "family" ? "text-[17px]" : "text-[26px] leading-tight"}`} style={{ color: gt.ink }}>
-                    {g.title}
-                    <span className="h-px flex-1" style={{ background: `linear-gradient(90deg, transparent, ${gt.glow})` }} />
-                    <span className="text-[13px] font-bold text-faint">{g.items.length}</span>
-                  </h2>
-                  <div className="grid grid-cols-3 gap-3">
-                    {g.items.map((it) => {
-                      const t = TINT[it.tint ?? g.tint];
-                      const cur = path === it.href;
-                      return (
-                        <a
-                          key={it.href}
-                          href={it.href}
-                          // קישור חיצוני נפתח בלשונית חדשה — התפריט נשאר פתוח, כך שבחזרה לאתר רואים אותו
-                          onClick={() => { if (!it.external) { setShown(false); setOpen(false); } }}
-                          {...(it.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                          aria-current={cur ? "page" : undefined}
-                          className={`tile tile-light tile-raised relative flex min-h-[140px] flex-col justify-between overflow-hidden rounded-[22px] p-3 ${cur ? "tile-cur" : ""}`}
-                          style={{ ["--ink" as string]: t.ink, ["--tint" as string]: t.bg, ["--glow" as string]: t.glow }}
-                        >
-                          <span className="tile-shine" aria-hidden />
-                          <span className="flex items-start justify-between">
-                            <span className="tile-orb grid h-12 w-12 place-items-center rounded-2xl"><Ico d={ICON[it.href] ?? (it.external ? ICON["/hebrew-calendar"] : PERSON)} className="h-6 w-6" /></span>
-                            {cur ? <span className="rounded-full bg-gold px-1.5 py-0.5 text-[9.5px] font-black text-navy">כאן</span> : <span className="tile-arrow text-[13px]" aria-hidden>↖</span>}
-                          </span>
-                          <span className="relative">
-                            <span className="block text-[17.5px] font-black leading-[1.15] text-ink">{it.name ?? label(it.href)}</span>
-                            {HINT[it.href] && <span className="tile-hint mt-1 inline-flex items-center gap-1 text-[11.5px] font-bold"><span className="tile-dot" />{HINT[it.href]}</span>}
-                          </span>
-                        </a>
-                      );
-                    })}
-                  </div>
-                </section>
-              );
-            })}
-          </nav>
+          <MenuBody navRef={navEl} path={path} onPick={pickTile} />
 
           {/* מחוון גלילה: פס בצד ימין (כמו בשאר הדפים), וכפתור צף — חץ למטה כשיש עוד, וחץ למעלה בסוף התפריט */}
           {scrollable && (
