@@ -192,7 +192,9 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
     const t = setTimeout(collect, 1500), iv = setInterval(collect, 4000);
     return () => { clearTimeout(t); clearInterval(iv); };
   }, []);
+  const resumeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pausePage = useCallback(() => {
+    if (resumeTimer.current) { clearTimeout(resumeTimer.current); resumeTimer.current = null; }
     if (paused.current.length || typeof document.getAnimations !== "function") return;
     paused.current = (animCache.current.length ? animCache.current : document.getAnimations()).filter((an) => {
       const t = (an.effect as KeyframeEffect | null)?.target as Element | null;
@@ -200,11 +202,16 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
     });
     for (const an of paused.current) an.pause();
   }, []);
+  // ממשיכים את אנימציות העמוד רק אחרי שהתריס נח — לא באותו פריים שבו הוא מסיים לזוז
+  const resumeLater = useCallback(() => {
+    if (resumeTimer.current) clearTimeout(resumeTimer.current);
+    resumeTimer.current = setTimeout(() => { resumeTimer.current = null; resumePageRef.current(); }, 260);
+  }, []);
   const resumePage = useCallback(() => { for (const an of paused.current) { try { an.play(); } catch { /* ignore */ } } paused.current = []; }, []);
   const pausePageRef = useRef(pausePage); pausePageRef.current = pausePage;
   const resumePageRef = useRef(resumePage); resumePageRef.current = resumePage;
   useEffect(() => { setMenuCover(open); }, [open]);
-  useEffect(() => { if (open) { pausePage(); if (onSubpage()) router.prefetch("/"); } else resumePage(); }, [open, pausePage, resumePage, router]); // באריח: עמוד הבית נטען מראש — החזרה דרך התריס מיידית
+  useEffect(() => { if (open) { pausePage(); if (onSubpage()) router.prefetch("/"); } else resumeLater(); }, [open, pausePage, resumeLater, router]); // באריח: עמוד הבית נטען מראש — החזרה דרך התריס מיידית
   useEffect(() => () => resumePage(), [resumePage]);
   const onSubpage = () => (location.pathname.replace(/\/$/, "") || "/") !== "/";
   const goHome = useCallback(() => router.push("/"), [router]);
@@ -265,69 +272,100 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
    * התפריט זז עם האצבע; התוכן שבתוכו מפגר מעט אחריו (פרלקסה) והקבוצות נכנסות בזו אחר זו לפי ההתקדמות;
    * הרקע מתכהה; "תפר" זהב זוהר בקצה התפריט; הידית נמתחת ומאירה כשהשחרור יפתח.
    */
-  const applyTx = (tx: number) => {
+  type Sink = Map<HTMLElement, Record<string, string>>;
+  /** כותב ישר ל-DOM — או, עם sink, רק אוסף את הערכים (לבניית אנימציית שחרור שרצה על מעבד הגרפיקה) */
+  const applyTx = (tx: number, sink?: Sink) => {
     const s = g.current; if (!s) return;
-    curTx.current = tx;
+    if (!sink) curTx.current = tx;
+    const put = (el: HTMLElement | null | undefined, prop: "transform" | "opacity", val: string) => {
+      if (!el) return;
+      if (sink) { const r = sink.get(el) ?? {}; r[prop] = val; sink.set(el, r); } else el.style[prop] = val;
+    };
     const p = Math.max(0, Math.min(1, 1 + tx / s.W)), q = 1 - p, over = Math.max(0, tx);
-    if (scroller.current) scroller.current.style.transform = `translate3d(${tx}px,0,0)`;
-    if (backdrop.current) backdrop.current.style.opacity = String(0.42 * p);
+    put(scroller.current, "transform", `translate3d(${tx}px,0,0)`);
+    put(backdrop.current, "opacity", String(0.42 * p));
     // התוכן: מפגר מעט אחרי התפריט, מתבהר לפי ההתקדמות (גם בסגירה — כמו פתיחה הפוכה), ובמשיכת יתר "נדחס" אחורה
-    if (navEl.current) {
-      navEl.current.style.transform = `translate3d(${-q * 34 - over * 0.3}px,0,0) scale(${(0.965 + 0.035 * p) * (1 - over * 0.0007)})`;
-      navEl.current.style.opacity = String(0.55 + 0.45 * p);
-    }
+    put(navEl.current, "transform", `translate3d(${-q * 34 - over * 0.3}px,0,0) scale(${(0.965 + 0.035 * p) * (1 - over * 0.0007)})`);
+    put(navEl.current, "opacity", String(0.55 + 0.45 * p));
     // כל קבוצה נכנסת בחלון התקדמות משלה: [0.12+0.07i, 0.5+0.07i]
     groupsEl.current.forEach((el, i) => {
       const k = Math.max(0, Math.min(1, (p - (0.12 + 0.07 * i)) / 0.38)), e = 1 - (1 - k) ** 3;
-      el.style.transform = `translate3d(${-(1 - e) * 20 - (i === 0 ? over * 0.3 : 0)}px,0,0)`;
-      el.style.opacity = String(e);
+      put(el, "transform", `translate3d(${-(1 - e) * 20 - (i === 0 ? over * 0.3 : 0)}px,0,0)`);
+      put(el, "opacity", String(e));
     });
     // קצה התפריט: דהייה פנימית (התוכן נגמר ברכות), קו זהב דק, וצל שהתפריט מטיל על העמוד
     if (edgeEl.current) {
-      edgeEl.current.style.transform = `translate3d(${s.W + tx}px,0,0)`;
-      // שקיפות ישירה על השכבות (לא משתני CSS — שמחייבים חישוב סגנון בכל פריים)
+      put(edgeEl.current, "transform", `translate3d(${s.W + tx}px,0,0)`);
       const [, seam, shade] = edgeEl.current.children as unknown as HTMLElement[];
-      if (seam) seam.style.opacity = String(Math.min(1, Math.sin(Math.PI * Math.min(p, 1)) * 0.75 + (willOpen.current ? 0.25 : 0) + (over > 0 ? 0.2 : 0)));
-      if (shade) shade.style.opacity = String(Math.min(1, 0.25 + p * 1.2));
-      edgeEl.current.style.opacity = p > 0.004 && p < 0.999 || over > 0 ? "1" : "0";
+      put(seam, "opacity", String(Math.min(1, Math.sin(Math.PI * Math.min(p, 1)) * 0.75 + (willOpen.current ? 0.25 : 0) + (over > 0 ? 0.2 : 0))));
+      put(shade, "opacity", String(Math.min(1, 0.25 + p * 1.2)));
+      put(edgeEl.current, "opacity", p > 0.004 && p < 0.999 || over > 0 ? "1" : "0");
     }
     // הלשונית צמודה לקצה התפריט (גם במשיכה מעבר לסוף — אז היא "נמעכת" מעט)
     if (s.mode === "open" && handleEl.current) {
-      handleEl.current.style.transform = `translate3d(${Math.max(0, s.W + tx)}px,0,0) scaleX(${over > 0 ? Math.max(0.86, 1 - over / 300) : 1})`;
-      handleEl.current.style.setProperty("--pull", String(Math.min(1, p * 2)));
+      put(handleEl.current, "transform", `translate3d(${Math.max(0, s.W + tx)}px,0,0) scaleX(${over > 0 ? Math.max(0.86, 1 - over / 300) : 1})`);
+      if (!sink) handleEl.current.style.setProperty("--pull", String(Math.min(1, p * 2)));
     }
-    if (s.mode === "close" && closeEl.current) { closeEl.current.style.transform = `translate3d(${Math.min(0, tx)}px,0,0)`; closeEl.current.style.setProperty("--pull", String(Math.min(1, q * 2))); }
+    if (s.mode === "close" && closeEl.current) {
+      put(closeEl.current, "transform", `translate3d(${Math.min(0, tx)}px,0,0)`);
+      if (!sink) closeEl.current.style.setProperty("--pull", String(Math.min(1, q * 2)));
+    }
   };
   const setPos = (x: number) => { const s = g.current; if (!s) return; s.x = x; applyTx(offsetOf(x)); };
   useLayoutEffect(() => { if (g.current && !springRaf.current) setPos(g.current.x); });
   const clearStyles = () => {
     for (const el of [scroller.current, handleEl.current, closeEl.current, backdrop.current, navEl.current, edgeEl.current, ...groupsEl.current]) if (el) { el.style.transition = ""; el.style.transform = ""; el.style.opacity = ""; }
+    if (edgeEl.current) for (const el of Array.from(edgeEl.current.children) as HTMLElement[]) el.style.opacity = "";
     handleEl.current?.style.removeProperty("--pull"); closeEl.current?.style.removeProperty("--pull");
     handleEl.current?.classList.remove("will-open", "dragging"); closeEl.current?.classList.remove("will-open", "dragging");
   };
-  /** שחרור: קפיץ פיזיקלי שממשיך את מהירות האצבע — בלי זמן קבוע; עוצר כשהגיע ליעד ונרגע */
+  /**
+   * שחרור: קפיץ פיזיקלי שממשיך את מהירות האצבע. המסלול מחושב מראש ומנוגן כאנימציית transform/opacity
+   * שרצה על מעבד הגרפיקה — כך היא נשארת חלקה גם כשהעמוד שמתחת "מתעורר" (אנימציות, ניווט) באותו רגע.
+   */
   const springRaf = useRef(0);
+  const settleAnims = useRef<Animation[]>([]);
   const settle = (targetTx: number, v0: number, done: () => void) => {
     const s = g.current; if (!s) return done();
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const k = reduce ? 900 : 380, c = reduce ? 60 : 2 * Math.sqrt(k) * 0.88; // מעט פחות מריסון קריטי — נחיתה רכה עם "נשימה" קטנה
-    let x = curTx.current, v = reduce ? 0 : Math.max(-6000, Math.min(6000, v0 * 1000)), last = performance.now();
-    cancelAnimationFrame(springRaf.current);
-    const stepF = (now: number) => {
-      const dt = Math.min(1 / 30, (now - last) / 1000); last = now;
-      for (let i = 0; i < 4; i++) { const h = dt / 4, acc = -k * (x - targetTx) - c * v; v += acc * h; x += v * h; }
-      // לא עוברים את הקצה הסגור (אין מה להראות שם)
-      if (x < -s.W - 2) { x = -s.W; v = 0; }
-      applyTx(x);
-      if (Math.abs(x - targetTx) < 0.4 && Math.abs(v) < 12) { applyTx(targetTx); springRaf.current = 0; done(); return; }
-      springRaf.current = requestAnimationFrame(stepF);
+    let x = curTx.current, v = reduce ? 0 : Math.max(-6000, Math.min(6000, v0 * 1000));
+    // סימולציה מראש ב-240 צעדים לשנייה, דגימה כל 1/60 שנייה
+    const xs = [x];
+    for (let f = 0; f < 180; f++) {
+      for (let i = 0; i < 4; i++) { const h = 1 / 240, acc = -k * (x - targetTx) - c * v; v += acc * h; x += v * h; }
+      if (x < -s.W - 2) { x = -s.W; v = 0; } // לא עוברים את הקצה הסגור
+      xs.push(x);
+      if (Math.abs(x - targetTx) < 0.4 && Math.abs(v) < 12) break;
+    }
+    xs[xs.length - 1] = targetTx;
+    const finish = () => {
+      for (const a of settleAnims.current) a.cancel();
+      settleAnims.current = [];
+      applyTx(targetTx); springRaf.current = 0; done();
     };
-    springRaf.current = requestAnimationFrame(stepF);
+    springRaf.current = 1;
+    if (xs.length < 3 || typeof Element.prototype.animate !== "function") { finish(); return; }
+    // מסגרות מפתח לכל אלמנט
+    const frames = new Map<HTMLElement, Record<string, string>[]>();
+    for (const tx of xs) {
+      const sink: Sink = new Map(); applyTx(tx, sink);
+      for (const [el, st] of sink) { const arr = frames.get(el) ?? []; arr.push(st); frames.set(el, arr); }
+    }
+    const duration = (xs.length - 1) * (1000 / 60);
+    settleAnims.current = [];
+    for (const [el, kf] of frames) {
+      if (kf.length !== xs.length) continue;
+      settleAnims.current.push(el.animate(kf as Keyframe[], { duration, easing: "linear", fill: "forwards" }));
+    }
+    const main = settleAnims.current[0];
+    if (!main) { finish(); return; }
+    curTx.current = targetTx;
+    main.finished.then(finish, () => {});
   };
   const begin = (mode: "open" | "close", e: React.PointerEvent) => {
     if (g.current) return false;
     e.preventDefault();
-    if (springRaf.current) { cancelAnimationFrame(springRaf.current); springRaf.current = 0; }
     willOpen.current = null;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     if (closeTimer.current) { clearTimeout(closeTimer.current); closeTimer.current = null; }
@@ -374,7 +412,7 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
     g.current = null; viaDrag.current = false;
     const sc = scroller.current;
     if (wasOpen) { setShown(false); setOpen(false); } // נסגר תפריט שהיה פתוח — React מחזיר אותו למצב מנוחה
-    else if (sc) { sc.dataset.state = "closed"; sc.classList.add("tiles-idle"); resumePageRef.current(); } // הציצה חזרה — רק מחזירים את ה-DOM
+    else if (sc) { sc.dataset.state = "closed"; sc.classList.add("tiles-idle"); resumeLater(); } // הציצה חזרה — רק מחזירים את ה-DOM
     if (sc) delete sc.dataset.via;
     setMenuCover(false);
     requestAnimationFrame(() => requestAnimationFrame(clearStyles));
