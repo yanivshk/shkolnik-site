@@ -1,5 +1,6 @@
 "use client";
 
+import { menuCovering } from "@/lib/menu-cover";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { NewRecordForm, RecordHud, beatsRecord, useSiteRecord } from "@/components/game-record";
 import { ShooterPad } from "@/components/space-invasion";
@@ -92,6 +93,7 @@ export function RaceFrame<G>({ a }: { a: RaceAdapter<G> }) {
     let raf = 0, last = performance.now(), acc = 0, lastHud = "";
     const loop = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
+      if (menuCovering() && phaseRef.current !== "running") { raf = requestAnimationFrame(loop); return; } // התפריט מכסה — לא מציירים
       const g = game.current;
       if (phaseRef.current === "running") {
         acc += dt; played.current += dt;

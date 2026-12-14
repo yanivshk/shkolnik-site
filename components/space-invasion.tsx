@@ -1,5 +1,6 @@
 "use client";
 
+import { menuCovering } from "@/lib/menu-cover";
 import { SoundIcon } from "@/components/sound-icon";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TouchSurface } from "@/components/touch-surface";
@@ -336,6 +337,7 @@ export function SpaceInvasion() {
     };
     const loop = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
+      if (menuCovering() && phaseRef.current !== "running") { raf = requestAnimationFrame(loop); return; } // התפריט מכסה — לא מציירים
       const g = game.current;
       if (phaseRef.current === "running") {
         acc += dt;

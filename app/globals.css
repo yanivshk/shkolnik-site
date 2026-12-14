@@ -114,20 +114,9 @@ body::after {
 
 .tabular { font-variant-numeric: tabular-nums; font-family: var(--font-latin); }
 
-/* כניסה חלקה של סקשנים בגלילה (רק בדפדפנים תומכים) */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .reveal {
-      animation: reveal linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 35%;
-    }
-  }
-}
-@keyframes reveal {
-  from { opacity: 0; transform: translateY(24px) scale(0.985); }
-  to { opacity: 1; transform: none; }
-}
+/* כניסה חלקה של סקשנים בגלילה — פעם אחת (RevealObserver); אחרי הכניסה הקלאסים יורדים והשכבה משתחררת */
+.reveal-pending { opacity: 0; transform: translateY(24px); }
+.reveal-pending.reveal-in { opacity: 1; transform: none; transition: opacity 520ms var(--ease-out), transform 640ms var(--ease-out); }
 
 @keyframes pulse-dot {
   0%, 100% { opacity: 1; }
@@ -158,19 +147,20 @@ body::after {
 }
 
 /* ---- באנר "רק מכבי" ---- */
-.banner-bg {
+/* הרקע הזורם: שכבה רחבה שזזה ב-transform (בלי ציור מחדש בכל פריים) */
+.banner-bg { background: var(--color-navy); isolation: isolate; }
+.banner-bg::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 250%; z-index: -1; pointer-events: none;
   background: linear-gradient(110deg, var(--color-navy), var(--color-royal) 35%, #2a61c9 50%, var(--color-royal) 65%, var(--color-navy));
-  background-size: 250% 100%;
-  animation: banner-flow 9s ease-in-out infinite alternate;
-}
-@keyframes banner-flow { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+  animation: banner-flow 9s ease-in-out infinite alternate; }
+@keyframes banner-flow { from { transform: translateX(0); } to { transform: translateX(-60%); } }
 
 .banner-shine {
   left: -40%;
   background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.18), transparent);
   animation: banner-shine 5.5s ease-in-out infinite;
 }
-@keyframes banner-shine { 0% { left: -40%; } 60%, 100% { left: 120%; } }
+/* ברק: transform במקום left — מסלול זהה (מ-40%- עד 120% מרוחב הבאנר; הברק ברוחב שליש) */
+@keyframes banner-shine { 0% { transform: translateX(0); } 60%, 100% { transform: translateX(480%); } }
 
 .banner-fade {
   -webkit-mask-image: linear-gradient(to right, transparent, #000 12%, #000 90%, transparent);
@@ -182,21 +172,31 @@ body::after {
 .spin-slow { animation: spin 7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-.logo-pulse { box-shadow: 0 0 0 0 rgb(255 210 63 / 0.55); animation: logo-pulse 2.4s ease-out infinite; }
-@keyframes logo-pulse { 0% { box-shadow: 0 0 0 0 rgb(255 210 63 / 0.55); } 100% { box-shadow: 0 0 0 12px rgb(255 210 63 / 0); } }
+/* פעימת הלוגו: טבעת שגדלה ונעלמת — transform ו-opacity בלבד */
+.logo-pulse { position: relative; }
+.logo-pulse::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: 0 0 0 3px rgb(255 210 63 / 0.55); animation: logo-pulse 2.4s ease-out infinite; }
+@keyframes logo-pulse { 0% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
 
 /* דגל ישראל מתנופף (components/flag.tsx) — רצועות בגל עם הפרש פאזה, וצל/אור באותו קצב */
-.flag-slice { animation: flag-wave 2.6s ease-in-out infinite; animation-delay: var(--d); }
-.flag-shade { opacity: 0; animation: flag-shade 2.6s ease-in-out infinite; animation-delay: var(--d); } /* שקוף כשאין אנימציה (הפחתת תנועה) */
-@keyframes flag-wave {
-  0%, 100% { transform: translateY(calc(var(--a) * -1)); }
-  50% { transform: translateY(var(--a)); }
-}
-@keyframes flag-shade {
-  0%, 100% { fill: #fff; opacity: 0.28; }
-  25%, 75% { fill: #fff; opacity: 0; }
-  50% { fill: #000; opacity: 0.24; }
-}
+/* כל רצועה עם keyframes משלה בערכים קבועים (בלי משתני CSS) — כך הדפדפן מריץ את הגל בכרטיס הגרפי */
+.flag-slice { animation-duration: 2.6s; animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
+@keyframes flag-wave-0 { 0%, 100% { transform: translateY(-1.09%); } 50% { transform: translateY(1.09%); } }
+@keyframes flag-wave-1 { 0%, 100% { transform: translateY(-1.88%); } 50% { transform: translateY(1.88%); } }
+@keyframes flag-wave-2 { 0%, 100% { transform: translateY(-2.68%); } 50% { transform: translateY(2.68%); } }
+@keyframes flag-wave-3 { 0%, 100% { transform: translateY(-3.48%); } 50% { transform: translateY(3.48%); } }
+@keyframes flag-wave-4 { 0%, 100% { transform: translateY(-4.28%); } 50% { transform: translateY(4.28%); } }
+@keyframes flag-wave-5 { 0%, 100% { transform: translateY(-5.07%); } 50% { transform: translateY(5.07%); } }
+@keyframes flag-wave-6 { 0%, 100% { transform: translateY(-5.87%); } 50% { transform: translateY(5.87%); } }
+@keyframes flag-wave-7 { 0%, 100% { transform: translateY(-6.67%); } 50% { transform: translateY(6.67%); } }
+@keyframes flag-wave-8 { 0%, 100% { transform: translateY(-7.46%); } 50% { transform: translateY(7.46%); } }
+@keyframes flag-wave-9 { 0%, 100% { transform: translateY(-8.26%); } 50% { transform: translateY(8.26%); } }
+@keyframes flag-wave-10 { 0%, 100% { transform: translateY(-9.06%); } 50% { transform: translateY(9.06%); } }
+@keyframes flag-wave-11 { 0%, 100% { transform: translateY(-9.86%); } 50% { transform: translateY(9.86%); } }
+@keyframes flag-wave-12 { 0%, 100% { transform: translateY(-10.65%); } 50% { transform: translateY(10.65%); } }
+@keyframes flag-wave-13 { 0%, 100% { transform: translateY(-11.45%); } 50% { transform: translateY(11.45%); } }
+@keyframes flag-wave-14 { 0%, 100% { transform: translateY(-12.25%); } 50% { transform: translateY(12.25%); } }
+@keyframes flag-wave-15 { 0%, 100% { transform: translateY(-13.04%); } 50% { transform: translateY(13.04%); } }
+
 
 /* דף "ים, רוח, גלים" בלבד: כל הטקסט הקטן (עד 15px) גדול ב-15%. בלי לשנות עיצוב או גודל אריחים. */
 body:has(.sea-text) main .text-\[9px\] { font-size: 10.35px; }
@@ -362,7 +362,10 @@ html.game-touch .edge-handle, html.game-touch .menu-backdrop { display: none; }
 .tiles-root[data-state="drag"] { opacity: 1; transition: none; will-change: transform; box-shadow: 24px 0 48px -24px rgba(11,26,63,.55); }
 .tiles-root[data-state="drag"] .menu-group { opacity: 1; transform: none; transition: none; }
 .tiles-root[data-state="drag"] .tile-shine { animation: none; }
-.tiles-idle { visibility: hidden; }
+/* במנוחה התפריט בנוי ומצויר מראש מחוץ למסך (לא מוסתר), כך שתחילת הגרירה לא צריכה לבנות או לצייר כלום */
+.tiles-idle { transform: translate3d(-100%,0,0); opacity: 1 !important; pointer-events: none; will-change: transform; transition: none !important; }
+.tiles-idle .menu-group { opacity: 1; transform: none; transition: none; }
+.tiles-idle .tile-shine { animation: none; }
 .menu-backdrop { position: fixed; inset: 0; z-index: 79; background: rgb(8,18,40); opacity: 0; pointer-events: none; will-change: opacity; }
 /* קצה התפריט בזמן גרירה: דהייה פנימית לצבע התפריט, קו זהב דק, וצל רך שהתפריט מטיל על העמוד. זז רק ב-transform */
 .menu-edge { position: fixed; left: 0; top: 0; bottom: 0; width: 0; z-index: 81; pointer-events: none; opacity: 0; will-change: transform; }
@@ -393,6 +396,11 @@ html.game-touch .edge-handle, html.game-touch .menu-backdrop { display: none; }
   animation: handle-shine 7s cubic-bezier(0.23, 1, 0.32, 1) 2.2s infinite; }
 @keyframes handle-shine { 0% { transform: translateY(-80%); } 13%, 100% { transform: translateY(80%); } }
 .edge-handle-pill > * { position: relative; z-index: 3; }
+/* בזמן גרירה: בלי טשטוש-רקע ובלי אנימציות דקורטיביות על הלשונית (טשטוש שזז מחושב מחדש בכל פריים) */
+.edge-handle:active .edge-handle-pill, .edge-handle.dragging .edge-handle-pill { backdrop-filter: none; -webkit-backdrop-filter: none; }
+.edge-handle.dragging .edge-handle-pill::after, .edge-handle.dragging .edge-handle-glow { animation: none; opacity: 0; }
+/* נפתח בגרירה: בלי ברק על כל האריחים ברגע הפתיחה (נשמר לפתיחה בכפתור) */
+.tiles-root[data-via="drag"] .tile-shine { animation: none !important; }
 .edge-handle-grip { position: absolute; top: 12px; left: 50%; width: 4px; height: 14px; margin-left: -2px; border-radius: 4px;
   background: radial-gradient(circle, rgba(19,48,110,.5) 1.2px, transparent 1.4px) 0 0 / 4px 4.7px; }
 .edge-handle-pill svg { width: 18px; height: 18px; filter: drop-shadow(0 1px 0 #fff); }
