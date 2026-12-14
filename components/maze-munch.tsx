@@ -185,54 +185,101 @@ class Sound {
 const isWallAt = (m: string[], r: number, c: number) => r >= 0 && r < ROWS && c >= 0 && c < COLS && m[r][c] === "#";
 
 /** קירות: קו מעוגל כפול (זוהר) לאורך גבולות הקירות */
+/** מבוך בסגנון ארקייד קלאסי: קירות כפסים מלאים ושטוחים (בלי זוהר), פינות מעוגלות וגושים מלאים — בצבעי האתר */
 function drawMaze(ctx: CanvasRenderingContext2D, m: string[]) {
   ctx.save();
   ctx.lineCap = "round"; ctx.lineJoin = "round";
-  const pass = (w: number, color: string, blur: number) => {
-    ctx.strokeStyle = color; ctx.lineWidth = w; ctx.shadowColor = "#4f7fd6"; ctx.shadowBlur = blur;
+  const w = T * 0.56;
+  const bars = (lw: number, color: string, dx = 0, dy = 0) => {
+    ctx.strokeStyle = color; ctx.lineWidth = lw;
     ctx.beginPath();
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
       if (!isWallAt(m, r, c)) continue;
-      const x = c * T + T / 2, y = r * T + T / 2;
+      const x = c * T + T / 2 + dx, y = r * T + T / 2 + dy;
       ctx.moveTo(x, y); ctx.lineTo(x + 0.01, y);
       if (isWallAt(m, r, c + 1)) { ctx.moveTo(x, y); ctx.lineTo(x + T, y); }
       if (isWallAt(m, r + 1, c)) { ctx.moveTo(x, y); ctx.lineTo(x, y + T); }
     }
     ctx.stroke();
   };
-  pass(9, "#1d4aa8", 10);
-  pass(3, "#9fc0ff", 0);
+  // גוף הקיר, ומילוי של גושים (2×2 קירות) כדי שלא יישארו חורים
+  bars(w, "#2a59c0");
+  ctx.fillStyle = "#2a59c0";
+  for (let r = 0; r < ROWS - 1; r++) for (let c = 0; c < COLS - 1; c++) {
+    if (isWallAt(m, r, c) && isWallAt(m, r, c + 1) && isWallAt(m, r + 1, c) && isWallAt(m, r + 1, c + 1)) ctx.fillRect(c * T + T / 2, r * T + T / 2, T, T);
+  }
+  // הבלטה עדינה: קו בהיר דק בצד העליון של כל פס
+  bars(2, "rgba(159,192,255,.55)", 0, -w / 2 + 1.5);
   // שער הבית
-  ctx.shadowBlur = 0; ctx.strokeStyle = "#ffd23f"; ctx.lineWidth = 3;
+  ctx.strokeStyle = "#ffd23f"; ctx.lineWidth = 3; ctx.lineCap = "butt";
   ctx.beginPath(); ctx.moveTo(9 * T + 2, 8 * T + T / 2); ctx.lineTo(10 * T - 2, 8 * T + T / 2); ctx.stroke();
   ctx.restore();
 }
 
-/** "זוללון": רובוט עגלגל בכחול-מלכותי עם מגן זהב לכיוון התנועה ו"פה" שנפתח ונסגר */
-function drawPlayer(ctx: CanvasRenderingContext2D, g: Game, dying: number) {
+/** כיתוב בפיקסלים (כמו בארקייד): מציירים קטן על קנבס צדדי ומגדילים בלי החלקה */
+const pixCache = new Map<string, HTMLCanvasElement>();
+function pixelText(ctx: CanvasRenderingContext2D, text: string, cx: number, cy: number, color: string, scale = 3, size = 9) {
+  const key = `${text}|${color}|${size}`;
+  let c = pixCache.get(key);
+  if (!c) {
+    c = document.createElement("canvas");
+    const g0 = c.getContext("2d")!; g0.font = `900 ${size}px Heebo, sans-serif`;
+    const tw = Math.ceil(g0.measureText(text).width) + 4;
+    c.width = tw; c.height = size + 6;
+    const g = c.getContext("2d")!; g.font = `900 ${size}px Heebo, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.direction = "rtl";
+    g.fillStyle = color; g.fillText(text, tw / 2, c.height / 2);
+    // סף אלפא — פיקסלים חדים, בלי החלקה
+    const img = g.getImageData(0, 0, c.width, c.height); for (let i = 3; i < img.data.length; i += 4) img.data[i] = img.data[i] > 110 ? 255 : 0; g.putImageData(img, 0, 0);
+    pixCache.set(key, c);
+  }
+  const was = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(c, Math.round(cx - (c.width * scale) / 2), Math.round(cy - (c.height * scale) / 2), c.width * scale, c.height * scale);
+  ctx.imageSmoothingEnabled = was;
+}
+
+/* ---------- מבט טבעי: העיניים מביטות לכיוון התנועה, ומדי פעם "קופצות" (סקאדה) אל רודף קרוב או סתם מסביב, וממצמצות ---------- */
+const gaze = { x: 0, y: 0, tx: 0, ty: 0, until: 0, next: 1.5, blink: 0, nextBlink: 3 };
+function updateGaze(g: Game, now: number, dx: number, dy: number) {
+  if (now > gaze.next) {
+    // מבט חטוף: 60% אל הרודף הקרוב (אם קרוב), אחרת לכיוון אקראי
+    const p = g.player;
+    let best: { x: number; y: number } | null = null, bd = 7;
+    for (const ch of g.chasers) { if (ch.mode === "house" || ch.mode === "eyes") continue; const d = Math.hypot(ch.x - p.x, ch.y - p.y); if (d < bd) { bd = d; best = ch; } }
+    if (best && Math.random() < 0.6) { const d = Math.hypot(best.x - p.x, best.y - p.y) || 1; gaze.tx = (best.x - p.x) / d; gaze.ty = (best.y - p.y) / d; }
+    else { const a = Math.random() * Math.PI * 2; gaze.tx = Math.cos(a) * 0.9; gaze.ty = Math.sin(a) * 0.9; }
+    gaze.until = now + 0.35 + Math.random() * 0.5;
+    gaze.next = now + 1.2 + Math.random() * 2.2;
+  }
+  const tx = now < gaze.until ? gaze.tx : dx * 0.85, ty = now < gaze.until ? gaze.ty : dy * 0.85;
+  // תנועת עין מהירה ורכה (כמו סקאדה אמיתית) — מתקרבים ליעד בכל פריים
+  gaze.x += (tx - gaze.x) * 0.32; gaze.y += (ty - gaze.y) * 0.32;
+  if (now > gaze.nextBlink) { gaze.blink = now + 0.13; gaze.nextBlink = now + 2.5 + Math.random() * 3.5; }
+}
+
+/** פאצ'י: כדור כחול עם טבעת זהב, עיניים גדולות שמביטות מסביב בתנועות טבעיות, ופה קטן ועגול שנפתח כשאוכלים */
+function drawPlayer(ctx: CanvasRenderingContext2D, g: Game, dying: number, now: number) {
   const p = g.player, x = p.x * T, y = p.y * T;
   const d: Dir = p.dir === "none" ? p.want : p.dir;
-  const ang = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2, none: 0 }[d];
-  const s = T * 0.46 * (1 - dying);
+  const [dx, dy] = { right: [1, 0], down: [0, 1], left: [-1, 0], up: [0, -1], none: [0, 0] }[d];
+  const s = T * 0.5 * (1 - dying);
   if (s <= 0.5) return;
+  updateGaze(g, now, dx, dy);
   ctx.save(); ctx.translate(x, y); ctx.rotate(dying * Math.PI * 3);
-  // גוף
-  const grd = ctx.createRadialGradient(-s * 0.3, -s * 0.4, 1, 0, 0, s * 1.2);
-  grd.addColorStop(0, "#7aa6ff"); grd.addColorStop(1, "#1d4aa8");
-  ctx.fillStyle = grd; ctx.shadowColor = "#4f7fd6"; ctx.shadowBlur = 8;
-  ctx.beginPath(); ctx.roundRect(-s, -s, s * 2, s * 2, s * 0.55); ctx.fill();
-  ctx.shadowBlur = 0;
-  // מגן זהב לכיוון התנועה
-  ctx.rotate(ang);
-  const chomp = Math.abs(Math.sin(p.mouth)) * s * 0.55;
-  ctx.fillStyle = "#ffd23f";
-  ctx.beginPath(); ctx.roundRect(s * 0.15, -s * 0.62 - chomp * 0.2, s * 0.75, s * 1.24 + chomp * 0.4, s * 0.3); ctx.fill();
-  ctx.fillStyle = "#13306e"; // "פה" — פס כהה שנפתח
-  ctx.fillRect(s * 0.15, -chomp / 2, s * 0.85, chomp);
-  // עיניים (אנטנה קטנה)
-  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(s * 0.45, -s * 0.28, s * 0.13, 0, Math.PI * 2); ctx.arc(s * 0.45, s * 0.28, s * 0.13, 0, Math.PI * 2); ctx.fill();
+  const grd = ctx.createRadialGradient(-s * 0.35, -s * 0.4, 1, 0, 0, s * 1.15);
+  grd.addColorStop(0, "#8db4ff"); grd.addColorStop(0.55, "#3f6fd0"); grd.addColorStop(1, "#1d4aa8");
+  ctx.fillStyle = grd; ctx.beginPath(); ctx.arc(0, 0, s, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#ffd23f"; ctx.lineWidth = 2; ctx.stroke(); // טבעת זהב
+  const blinking = now < gaze.blink || dying > 0.3;
+  for (const ex of [-s * 0.36, s * 0.36]) {
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.ellipse(ex, -s * 0.22, s * 0.3, s * (blinking ? 0.05 : 0.36), 0, 0, Math.PI * 2); ctx.fill();
+    if (!blinking) {
+      ctx.fillStyle = "#1d4aa8"; ctx.beginPath(); ctx.arc(ex + gaze.x * s * 0.14, -s * 0.22 + gaze.y * s * 0.17, s * 0.16, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.beginPath(); ctx.arc(ex + gaze.x * s * 0.14 - s * 0.05, -s * 0.28 + gaze.y * s * 0.17, s * 0.05, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  const open = Math.abs(Math.sin(p.mouth));
+  ctx.fillStyle = "#13306e"; ctx.beginPath(); ctx.ellipse(dx * s * 0.12, s * 0.42 + dy * s * 0.06, s * 0.22, s * (0.06 + open * 0.16), 0, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
-  ctx.fillStyle = "#ffd23f"; ctx.beginPath(); ctx.arc(x, y - s - 3, 2, 0, Math.PI * 2); ctx.fill();
 }
 
 /** רודף: כוכב מסתובב עם עיניים; פגיע — כחול-חיוור ומהבהב; "eyes" — רק עיניים שחוזרות הביתה */
@@ -296,7 +343,7 @@ function render(ctx: CanvasRenderingContext2D, g: Game, now: number) {
     }
   } else {
     ctx.fillStyle = "#ffe9a3";
-    for (const k of g.pellets) { const [r, c] = k.split(",").map(Number); ctx.fillRect(c * T + T / 2 - 1.6, r * T + T / 2 - 1.6, 3.2, 3.2); }
+    for (const k of g.pellets) { const [r, c] = k.split(",").map(Number); ctx.fillRect(Math.round(c * T + T / 2 - 2), Math.round(r * T + T / 2 - 2), 4, 4); }
   }
   if (g.item) drawItem(ctx, g.item.type, g.item.c * T + T / 2, g.item.r * T + T / 2, now, g.item.until - g.t < 3);
   const pulse = 0.75 + Math.sin(now * 6) * 0.25;
@@ -322,7 +369,7 @@ function render(ctx: CanvasRenderingContext2D, g: Game, now: number) {
     if (g.effects?.magnet > 0) { ctx.strokeStyle = `rgba(244,114,182,${0.35 + 0.2 * Math.sin(now * 8)})`; ctx.lineWidth = 1.5; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.arc(px, py, T * 2.2, now * 2, now * 2 + Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
     if (g.effects?.speed > 0) { ctx.fillStyle = "rgba(251,146,60,.35)"; const [dx, dy] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0], none: [0, 0] }[g.player.dir]; for (let k = 1; k <= 3; k++) { ctx.beginPath(); ctx.arc(px - dx * k * 6, py - dy * k * 6, 6 - k * 1.4, 0, Math.PI * 2); ctx.fill(); } }
   }
-  drawPlayer(ctx, g, dying);
+  drawPlayer(ctx, g, dying, now);
   if (g.shield && g.state !== "dying") { ctx.strokeStyle = `rgba(34,211,238,${0.6 + 0.3 * Math.sin(now * 6)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(g.player.x * T, g.player.y * T, T * 0.72, 0, Math.PI * 2); ctx.stroke(); }
   // חושך: רואים רק סביב הזוללון (אבן כוח מאירה יותר)
   if (g.stage === "dark" && g.state !== "cleared") {
@@ -359,9 +406,8 @@ function render(ctx: CanvasRenderingContext2D, g: Game, now: number) {
   // הודעות
   ctx.textAlign = "center";
   if (g.state === "ready") {
-    ctx.fillStyle = "#ffd23f"; ctx.font = "900 20px Heebo, sans-serif";
     const title = g.stage === "coins" ? "מרוץ מטבעות!" : g.stage === "dark" ? "שלב החושך!" : g.level === 1 ? "מוכנים!" : g.level % 2 === 1 ? `מבוך חדש: ${MAZE_NAMES[g.maze]}!` : `שלב ${g.level}`;
-    ctx.fillText(title, W / 2, 11 * T + 15);
+    pixelText(ctx, title, W / 2, 11 * T + 10, "#ffd23f", 2, 13);
     const tip = g.stage === "coins" ? `אספו את כל המטבעות ב-${COIN_TIME} שניות` : g.stage === "dark" ? "רואים רק מסביב — ו״צל״ הסגול מצטרף" : g.hunter && g.level === 5 ? "״צל״ הסגול מצטרף — הוא מאיץ כשהוא רחוק" : "";
     if (tip) {
       ctx.font = "700 12px Heebo, sans-serif";
@@ -377,7 +423,7 @@ function render(ctx: CanvasRenderingContext2D, g: Game, now: number) {
     ctx.font = "900 15px Heebo, sans-serif"; ctx.fillStyle = perfect ? "#fde68a" : "#fff";
     ctx.fillText(perfect ? `מושלם! +${(5000 + Math.ceil(g.timer) * 100).toLocaleString("he-IL")}` : `${(got * 20).toLocaleString("he-IL")} נקודות`, W / 2, 12 * T + 14);
   }
-  if (g.state === "cleared" && Math.floor(now * 4) % 2 === 0) { ctx.fillStyle = "#ffd23f"; ctx.font = "900 20px Heebo, sans-serif"; ctx.fillText("כל הכבוד!", W / 2, 11 * T + 15); }
+  if (g.state === "cleared" && Math.floor(now * 4) % 2 === 0) pixelText(ctx, "כל הכבוד!", W / 2, 11 * T + 10, "#ffd23f", 2, 13);
 }
 
 /* ---------------- הרכיב ---------------- */
@@ -665,16 +711,14 @@ function TouchPad({ onDir, active }: { onDir: (d: Dir) => void; active: boolean 
 /** אייקון חיים: הדמות של Paci בקטן — רובוט כחול עם מגן זהב, פה, עיניים ואנטנה (כמו במסך המשחק) */
 function LifeIcon() {
   return (
-    <svg viewBox="-12 -16 24 28" className="h-[19px] w-[17px]" aria-hidden>
+    <svg viewBox="-12 -12 24 24" className="h-[18px] w-[18px]" aria-hidden>
       <defs>
-        <radialGradient id="life-body" cx="35%" cy="30%" r="80%"><stop offset="0" stopColor="#7aa6ff" /><stop offset="1" stopColor="#1d4aa8" /></radialGradient>
+        <radialGradient id="life-body" cx="35%" cy="30%" r="80%"><stop offset="0" stopColor="#8db4ff" /><stop offset=".55" stopColor="#3f6fd0" /><stop offset="1" stopColor="#1d4aa8" /></radialGradient>
       </defs>
-      <circle cx="0" cy="-13" r="2" fill="#ffd23f" />
-      <rect x="-10" y="-10" width="20" height="20" rx="5.5" fill="url(#life-body)" />
-      <rect x="1.5" y="-6.6" width="7.5" height="13.2" rx="3" fill="#ffd23f" />
-      <rect x="1.5" y="-1.4" width="8.5" height="2.8" fill="#13306e" />
-      <circle cx="4.5" cy="-3.6" r="1.4" fill="#fff" />
-      <circle cx="4.5" cy="3.6" r="1.4" fill="#fff" />
+      <circle r="10" fill="url(#life-body)" stroke="#ffd23f" strokeWidth="1.8" />
+      <ellipse cx="-3.6" cy="-2.2" rx="3" ry="3.6" fill="#fff" /><ellipse cx="3.6" cy="-2.2" rx="3" ry="3.6" fill="#fff" />
+      <circle cx="-2.6" cy="-2.2" r="1.6" fill="#1d4aa8" /><circle cx="4.6" cy="-2.2" r="1.6" fill="#1d4aa8" />
+      <ellipse cx="0.8" cy="4.4" rx="2.2" ry="1" fill="#13306e" />
     </svg>
   );
 }
