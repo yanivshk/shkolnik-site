@@ -443,3 +443,6 @@ html.game-touch .edge-handle, html.game-touch .menu-backdrop { display: none; }
 /* זמני לבדיקה (?st=w / ?st=s) */
 .st-w .tiles-idle { transform: none !important; opacity: 0 !important; }
 .st-s .tiles-root *, .st-s .tiles-root { box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; filter: none !important; }
+.st-a *:not(.tiles-root, .tiles-root *), .st-a *:not(.tiles-root, .tiles-root *)::before, .st-a *:not(.tiles-root, .tiles-root *)::after { animation: none !important; }
+.st-f *:not(.tiles-root, .tiles-root *) { backdrop-filter: none !important; }
+html.st-f *:not(.tiles-root, .tiles-root *) { -webkit-backdrop-filter: none !important; }
