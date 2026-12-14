@@ -440,3 +440,6 @@ html.game-touch .edge-handle, html.game-touch .menu-backdrop { display: none; }
 .edge-handle-pill::before { box-shadow: none !important; }
 .edge-handle-pill svg { filter: none !important; transition: none !important; transform: none !important; }
 .edge-handle-grip { transition: none !important; }
+/* זמני לבדיקה (?st=w / ?st=s) */
+.st-w .tiles-idle { transform: none !important; opacity: 0 !important; }
+.st-s .tiles-root *, .st-s .tiles-root { box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; filter: none !important; }
