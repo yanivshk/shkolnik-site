@@ -166,6 +166,7 @@ const MenuBody = memo(function MenuBody({ navRef, path, onPick }: { navRef: Reac
 const THRESHOLD_FX = false;
 /**
  * זמני לבדיקה באייפון: ?st=<אותיות> מכבה חלקים מתנועת התריס (נשמר בדפדפן עד ?st=off)
+ * a = בלי אנימציות בעמוד (דגלים, כדורים, טיקר, באנר) · f = בלי זכוכית מטושטשת בעמוד
  * w = התפריט מצויר מראש בתוך המסך (שקוף) · s = תפריט בלי צללים/טשטושים
  * g = כניסת הקבוצות בתפריט · n = תזוזת/שקיפות תוכן התפריט · b = החשכת העמוד · e = צל/דהייה בקצה · h = הלשונית צמודה לקצה
  */
@@ -243,6 +244,8 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
     } catch { ST = ""; }
     document.documentElement.classList.toggle("st-w", ST.includes("w"));
     document.documentElement.classList.toggle("st-s", ST.includes("s"));
+    document.documentElement.classList.toggle("st-a", ST.includes("a"));
+    document.documentElement.classList.toggle("st-f", ST.includes("f"));
     setStBadge(ST);
   }, []);
   // עם ידית משיכה: התפריט נבנה מראש (מוסתר) אחרי הטעינה — כדי שהגרירה תגיב מהפיקסל הראשון, בלי השהיית בנייה
