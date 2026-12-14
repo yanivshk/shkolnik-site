@@ -1,5 +1,6 @@
 "use client";
 
+import { setMenuCover } from "@/lib/menu-cover";
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -171,6 +172,7 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
   const [shown, setShown] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const openMenu = () => {
+    if (scroller.current) delete scroller.current.dataset.via;
     // פתיחה מחדש באמצע יציאה: מבטלים את ההסרה וממשיכים מהמצב הנוכחי (מעבר CSS מתהפך באמצע)
     if (closeTimer.current) { clearTimeout(closeTimer.current); closeTimer.current = null; }
     if (open) setShown(true); else setOpen(true);
@@ -182,15 +184,26 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
   // כשהתפריט נפתח (או נגרר) הוא מכסה את העמוד — עוצרים את אנימציות העמוד שמתחת דרך ה-API (בלי חישוב סגנון מחדש),
   // וממשיכים אותן כשהתפריט נסגר. כך הגרירה עצמה חלקה יותר והסוללה נחסכת
   const paused = useRef<Animation[]>([]);
+  // רשימת האנימציות בעמוד נאספת מראש (אחרי הטעינה ומדי כמה שניות) — כדי שהעצירה במגע הראשון תהיה מיידית
+  const animCache = useRef<Animation[]>([]);
+  useEffect(() => {
+    if (typeof document.getAnimations !== "function") return;
+    const collect = () => { animCache.current = document.getAnimations(); };
+    const t = setTimeout(collect, 1500), iv = setInterval(collect, 4000);
+    return () => { clearTimeout(t); clearInterval(iv); };
+  }, []);
   const pausePage = useCallback(() => {
     if (paused.current.length || typeof document.getAnimations !== "function") return;
-    paused.current = document.getAnimations().filter((an) => {
+    paused.current = (animCache.current.length ? animCache.current : document.getAnimations()).filter((an) => {
       const t = (an.effect as KeyframeEffect | null)?.target as Element | null;
       return an.playState === "running" && !!t && !t.closest(".tiles-root, .edge-handle, .menu-edge, .scroll-cue");
     });
     for (const an of paused.current) an.pause();
   }, []);
   const resumePage = useCallback(() => { for (const an of paused.current) { try { an.play(); } catch { /* ignore */ } } paused.current = []; }, []);
+  const pausePageRef = useRef(pausePage); pausePageRef.current = pausePage;
+  const resumePageRef = useRef(resumePage); resumePageRef.current = resumePage;
+  useEffect(() => { setMenuCover(open); }, [open]);
   useEffect(() => { if (open) { pausePage(); if (onSubpage()) router.prefetch("/"); } else resumePage(); }, [open, pausePage, resumePage, router]); // באריח: עמוד הבית נטען מראש — החזרה דרך התריס מיידית
   useEffect(() => () => resumePage(), [resumePage]);
   const onSubpage = () => (location.pathname.replace(/\/$/, "") || "/") !== "/";
@@ -203,7 +216,6 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
     return () => cancelAnimationFrame(id);
   }, [open]);
   /* ---------- ידית המשיכה: מעקב 1:1 אחרי האצבע, ובשחרור — השלמה או חזרה לפי מרחק ומהירות ---------- */
-  const [dragging, setDragging] = useState(false);
   const [mounted, setMounted] = useState(false);
   // עם ידית משיכה: התפריט נבנה מראש (מוסתר) אחרי הטעינה — כדי שהגרירה תגיב מהפיקסל הראשון, בלי השהיית בנייה
   const [premount, setPremount] = useState(false);
@@ -237,7 +249,6 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
   const handleEl = useRef<HTMLButtonElement>(null); // ידית פתיחה (צמודה לשמאל המסך)
   const closeEl = useRef<HTMLButtonElement>(null); // ידית סגירה (צמודה לימין התפריט הפתוח)
   /** mode: open — גוררים ימינה מהקצה השמאלי; close — גוררים שמאלה את התפריט הפתוח (תריס שנסגר מימין לשמאל) */
-  const [dragMode, setDragMode] = useState<"open" | "close">("open");
   const g = useRef<{ mode: "open" | "close"; id: number; x0: number; x: number; t: number; t0: number; v: number; W: number; moved: boolean } | null>(null);
   const suppressClick = useRef(false);
   /** היסט התפריט לפי מיקום האצבע: 0 = פתוח לגמרי, −W = סגור לגמרי. מעבר לקצוות — "גומייה" עם התנגדות */
@@ -274,8 +285,10 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
     // קצה התפריט: דהייה פנימית (התוכן נגמר ברכות), קו זהב דק, וצל שהתפריט מטיל על העמוד
     if (edgeEl.current) {
       edgeEl.current.style.transform = `translate3d(${s.W + tx}px,0,0)`;
-      edgeEl.current.style.setProperty("--seam", String(Math.min(1, Math.sin(Math.PI * Math.min(p, 1)) * 0.75 + (willOpen.current ? 0.25 : 0) + (over > 0 ? 0.2 : 0))));
-      edgeEl.current.style.setProperty("--shade", String(Math.min(1, 0.25 + p * 1.2)));
+      // שקיפות ישירה על השכבות (לא משתני CSS — שמחייבים חישוב סגנון בכל פריים)
+      const [, seam, shade] = edgeEl.current.children as unknown as HTMLElement[];
+      if (seam) seam.style.opacity = String(Math.min(1, Math.sin(Math.PI * Math.min(p, 1)) * 0.75 + (willOpen.current ? 0.25 : 0) + (over > 0 ? 0.2 : 0)));
+      if (shade) shade.style.opacity = String(Math.min(1, 0.25 + p * 1.2));
       edgeEl.current.style.opacity = p > 0.004 && p < 0.999 || over > 0 ? "1" : "0";
     }
     // הלשונית צמודה לקצה התפריט (גם במשיכה מעבר לסוף — אז היא "נמעכת" מעט)
@@ -286,11 +299,11 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
     if (s.mode === "close" && closeEl.current) { closeEl.current.style.transform = `translate3d(${Math.min(0, tx)}px,0,0)`; closeEl.current.style.setProperty("--pull", String(Math.min(1, q * 2))); }
   };
   const setPos = (x: number) => { const s = g.current; if (!s) return; s.x = x; applyTx(offsetOf(x)); };
-  useLayoutEffect(() => { if (dragging && g.current && !springRaf.current) setPos(g.current.x); });
+  useLayoutEffect(() => { if (g.current && !springRaf.current) setPos(g.current.x); });
   const clearStyles = () => {
     for (const el of [scroller.current, handleEl.current, closeEl.current, backdrop.current, navEl.current, edgeEl.current, ...groupsEl.current]) if (el) { el.style.transition = ""; el.style.transform = ""; el.style.opacity = ""; }
     handleEl.current?.style.removeProperty("--pull"); closeEl.current?.style.removeProperty("--pull");
-    handleEl.current?.classList.remove("will-open"); closeEl.current?.classList.remove("will-open");
+    handleEl.current?.classList.remove("will-open", "dragging"); closeEl.current?.classList.remove("will-open", "dragging");
   };
   /** שחרור: קפיץ פיזיקלי שממשיך את מהירות האצבע — בלי זמן קבוע; עוצר כשהגיע ליעד ונרגע */
   const springRaf = useRef(0);
@@ -320,14 +333,18 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
     if (closeTimer.current) { clearTimeout(closeTimer.current); closeTimer.current = null; }
     g.current = { mode, id: e.pointerId, x0: e.clientX, x: e.clientX, t: e.timeStamp, t0: e.timeStamp, v: 0, W: window.innerWidth, moved: false };
     groupsEl.current = scroller.current ? Array.from(scroller.current.querySelectorAll<HTMLElement>(".menu-group")) : [];
-    if (scroller.current) { scroller.current.style.transition = "none"; setPos(e.clientX); } // התפריט כבר בנוי — מזיזים מיד
-    setDragMode(mode); setDragging(true);
+    // התחלה מיידית, בלי שום עדכון מצב של React: התפריט כבר בנוי ומצויר מראש מחוץ למסך — רק מזיזים אותו
+    const sc = scroller.current;
+    if (sc) { sc.classList.remove("tiles-idle"); sc.dataset.state = "drag"; sc.dataset.via = "drag"; sc.style.transition = "none"; }
+    (mode === "open" ? handleEl.current : closeEl.current)?.classList.add("dragging");
+    setMenuCover(true);
+    pausePageRef.current(); // מיד במגע: עוצרים את אנימציות העמוד (רשימה מוכנה מראש — זול)
+    setPos(e.clientX);
     return true;
   };
   const onHandleDown = (e: React.PointerEvent) => {
     if (!begin("open", e)) return;
     viaDrag.current = true;
-    setShown(false); setOpen(true);
   };
   const onCloseDown = (e: React.PointerEvent) => { begin("close", e); };
   const onDragMove = (e: React.PointerEvent) => {
@@ -353,11 +370,16 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
   };
   /** סגירה מלאה: מסתירים מיד (התפריט כבר מחוץ למסך) ורק אחר כך מנקים את ההיסט — בלי הבזק */
   const finishClosed = () => {
+    const wasOpen = openRef.current;
     g.current = null; viaDrag.current = false;
-    setDragging(false); setShown(false); setOpen(false);
+    const sc = scroller.current;
+    if (wasOpen) { setShown(false); setOpen(false); } // נסגר תפריט שהיה פתוח — React מחזיר אותו למצב מנוחה
+    else if (sc) { sc.dataset.state = "closed"; sc.classList.add("tiles-idle"); resumePageRef.current(); } // הציצה חזרה — רק מחזירים את ה-DOM
+    if (sc) delete sc.dataset.via;
+    setMenuCover(false);
     requestAnimationFrame(() => requestAnimationFrame(clearStyles));
   };
-  const finishOpen = () => { g.current = null; clearStyles(); setDragging(false); setShown(true); };
+  const finishOpen = () => { g.current = null; clearStyles(); viaDrag.current = true; setOpen(true); setShown(true); };
   const onDragUp = (e: React.PointerEvent) => {
     const s = g.current; if (!s || s.id !== e.pointerId) return;
     suppressClick.current = true;
@@ -424,9 +446,9 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
         <svg viewBox="0 0 24 24" className={large ? "h-6 w-6" : "h-5 w-5"} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 7h16M4 12h16M4 17h16" /></svg>
       </button>}
 
-      {mounted && ((edgeHandle && !open) || dragging) && createPortal(<div ref={backdrop} className="menu-backdrop" aria-hidden />, document.body)}
+      {mounted && edgeHandle && createPortal(<div ref={backdrop} className="menu-backdrop" aria-hidden />, document.body)}
       {mounted && edgeHandle && createPortal(<div ref={edgeEl} className="menu-edge" aria-hidden><span className="menu-edge-fade" /><span className="menu-edge-seam" /><span className="menu-edge-shade" /></div>, document.body)}
-      {edgeHandle && mounted && (!open || (dragging && dragMode === "open")) && createPortal(
+      {edgeHandle && mounted && !open && createPortal(
         <>
           <button
             ref={handleEl}
@@ -449,7 +471,7 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
         document.body,
       )}
 
-      {mounted && open && (shown || (dragging && dragMode === "close")) && !(dragging && dragMode === "open") && createPortal(
+      {mounted && open && shown && createPortal(
         <button
           ref={closeEl}
           type="button"
@@ -471,7 +493,7 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
       )}
 
       {(open || premount) && createPortal(
-        <div ref={scroller} onScroll={measure} data-state={dragging ? "drag" : shown ? "open" : "closed"} aria-hidden={open ? undefined : true} className={`${open ? "" : "tiles-idle "}tiles-root fixed inset-0 z-[80] overflow-y-auto overscroll-contain text-ink`} role="dialog" aria-modal="true" aria-label="כל הדפים" dir="rtl">
+        <div ref={scroller} onScroll={measure} data-state={shown ? "open" : "closed"} aria-hidden={open ? undefined : true} inert={!open || undefined} className={`${open ? "" : "tiles-idle "}tiles-root fixed inset-0 z-[80] overflow-y-auto overscroll-contain text-ink`} role="dialog" aria-modal="true" aria-label="כל הדפים" dir="rtl">
           <div className="tiles-aura" aria-hidden />
           <MenuBody navRef={navEl} path={path} onPick={pickTile} />
 

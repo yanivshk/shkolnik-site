@@ -6,7 +6,7 @@
 
 const W = 220;
 const H = 160;
-const SLICES = 22;
+const SLICES = 16; // 16 רצועות (במקום 22): גל חלק כמעט באותה מידה, ופחות שכבות בזיכרון
 const SW = W / SLICES;
 
 /** דגל מתנופף על תורן מוזהב. id ייחודי לכל דגל; delay מזיז את הגל כדי שהדגלים לא יזוזו בדיוק יחד */
@@ -26,33 +26,33 @@ function WavingFlag({ id, delay = 0, className = "", children }: { id: string; d
         <circle cx="3" cy="3.5" r="3" fill={`url(#${id}-pole)`} />
       </svg>
 
-      <svg viewBox={`0 -12 ${W} ${H + 24}`} className="-ms-px h-[78%] w-auto overflow-visible drop-shadow-[0_2px_3px_rgba(0,0,0,0.3)]">
-        <defs>
-          <symbol id={`${id}-face`} viewBox={`0 0 ${W} ${H}`} width={W} height={H}>
-            {children}
-          </symbol>
-          {Array.from({ length: SLICES }, (_, i) => (
-            <clipPath key={i} id={`${id}-s${i}`}>
-              <rect x={i * SW - 0.4} y="-20" width={SW + 0.8} height={H + 40} />
-            </clipPath>
-          ))}
-        </defs>
-
+      {/* הבד: רצועות HTML (לא קבוצות SVG) — כך תנועת הגל רצה בכרטיס הגרפי, בלי ציור מחדש בכל פריים.
+          כל רצועה מציגה את אותו ציור (symbol אחד) בהיסט שלה, וזזה למעלה ולמטה עם הפרש פאזה */}
+      <span className="flag-cloth relative -ms-px h-[78%]" style={{ aspectRatio: `${W} / ${H + 24}` }}>
+        <svg width="0" height="0" className="absolute" aria-hidden>
+          <defs>
+            <symbol id={`${id}-face`} viewBox={`0 0 ${W} ${H}`}>{children}</symbol>
+          </defs>
+        </svg>
         {Array.from({ length: SLICES }, (_, i) => {
           const t = i / (SLICES - 1); // 0 ליד התורן → 1 בקצה
+          void t;
+          const delayS = `${(-i * 0.09 - delay).toFixed(2)}s`;
           const style = {
-            "--d": `${(-i * 0.09 - delay).toFixed(2)}s`,
-            "--a": `${(2 + t * 22).toFixed(1)}px`,
+            animationName: `flag-wave-${i}`,
+            animationDelay: delayS,
+            left: `${(i * 100) / SLICES}%`,
+            width: `calc(${100 / SLICES}% + 0.6px)`,
           } as React.CSSProperties;
           return (
-            <g key={i} className="flag-slice" style={style} clipPath={`url(#${id}-s${i})`}>
-              <use href={`#${id}-face`} />
-              {/* צל ואור על הקפל */}
-              <rect className="flag-shade" x={i * SW - 0.4} y="0" width={SW + 0.8} height={H} style={style} />
-            </g>
+            <span key={i} className="flag-slice absolute inset-y-0 overflow-hidden" style={style}>
+              <svg viewBox={`0 -12 ${W} ${H + 24}`} className="absolute top-0 h-full" style={{ width: `${SLICES * 100}%`, left: `${-i * 100}%` }} aria-hidden>
+                <use href={`#${id}-face`} x="0" y="0" width={W} height={H} />
+              </svg>
+            </span>
           );
         })}
-      </svg>
+      </span>
     </span>
   );
 }
