@@ -162,6 +162,9 @@ const MenuBody = memo(function MenuBody({ navRef, path, onPick }: { navRef: Reac
   );
 });
 
+/** זמני לבדיקה: אפקטי הלשונית בחצי הדרך (הזהבה, הילה, הגדלת החץ, רטט) כבויים. true = מחזיר אותם */
+const THRESHOLD_FX = false;
+
 export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
   /** כפתור גדול ובולט יותר */ large?: boolean;
   /** ידית משיכה ("תריס") בצד שמאל: גוררים ימינה והתפריט נפתח יחד עם האצבע — פעילה כברירת מחדל בכל העמודים */ edgeHandle?: boolean;
@@ -401,9 +404,9 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
     const prog = s.mode === "open" ? s.x / s.W : -(s.x - s.x0) / s.W;
     const will = willOpen.current ? prog > 0.42 : prog > 0.5;
     if (will !== willOpen.current) {
-      if (willOpen.current !== null && will) navigator.vibrate?.(8);
+      if (THRESHOLD_FX && willOpen.current !== null && will) navigator.vibrate?.(8);
       willOpen.current = will;
-      (s.mode === "open" ? handleEl.current : closeEl.current)?.classList.toggle("will-open", will);
+      if (THRESHOLD_FX) (s.mode === "open" ? handleEl.current : closeEl.current)?.classList.toggle("will-open", will);
     }
   };
   /** סגירה מלאה: מסתירים מיד (התפריט כבר מחוץ למסך) ורק אחר כך מנקים את ההיסט — בלי הבזק */
