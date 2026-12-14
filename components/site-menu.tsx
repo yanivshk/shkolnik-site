@@ -297,7 +297,7 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
     if (edgeEl.current) {
       put(edgeEl.current, "transform", `translate3d(${s.W + tx}px,0,0)`);
       const [, seam, shade] = edgeEl.current.children as unknown as HTMLElement[];
-      put(seam, "opacity", String(Math.min(1, Math.sin(Math.PI * Math.min(p, 1)) * 0.75 + (willOpen.current ? 0.25 : 0) + (over > 0 ? 0.2 : 0))));
+      put(seam, "opacity", String(Math.min(1, Math.sin(Math.PI * Math.min(p, 1)) * 0.75 + (over > 0 ? 0.2 : 0))));
       put(shade, "opacity", String(Math.min(1, 0.25 + p * 1.2)));
       put(edgeEl.current, "opacity", p > 0.004 && p < 0.999 || over > 0 ? "1" : "0");
     }
@@ -501,7 +501,7 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
           >
             <span className="edge-handle-glow" aria-hidden />
           <span className="edge-handle-pill">
-              <span className="edge-handle-grip" aria-hidden />
+              <span className="edge-handle-gold" aria-hidden /><span className="edge-handle-grip" aria-hidden />
               <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
             </span>
           </button>
@@ -523,7 +523,7 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
         >
           <span className="edge-handle-glow" aria-hidden />
           <span className="edge-handle-pill">
-            <span className="edge-handle-grip" aria-hidden />
+            <span className="edge-handle-gold" aria-hidden /><span className="edge-handle-grip" aria-hidden />
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 6l-6 6 6 6" /></svg>
           </span>
         </button>,
