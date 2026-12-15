@@ -323,7 +323,7 @@ export function WeekGrid({ hours, now, sel, coastal, onSel }: { hours: SurfHour[
   return (
     <div className="flex flex-col gap-3">
       {days.map((d) => (
-        <article key={d.day} aria-label={label(d.n, d.day)} className="rounded-[22px] border border-slate-200 bg-white/80 px-2 pb-2 pt-2.5 shadow-[0_10px_30px_-18px_rgba(19,48,110,.35)] backdrop-blur">
+        <article key={d.day} aria-label={label(d.n, d.day)} className="rounded-[22px] border border-slate-200 bg-white/90 px-2 pb-2 pt-2.5 shadow-[0_10px_30px_-18px_rgba(19,48,110,.35)]">
           <header className="flex items-center gap-2">
             {d.sk && <SkyIcon k={d.sk.key} size={30} />}
             <div className="min-w-0">

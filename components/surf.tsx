@@ -586,7 +586,7 @@ function PlacePicker({ current, spotName, onChoose, beach, variant = "dark" }: {
         aria-label={`מיקום מזג האוויר: ${current}. לחץ לשינוי`}
         className={
           variant === "scene"
-            ? "inline-flex shrink-0 items-center gap-1 rounded-full border border-white/30 bg-black/20 px-2.5 py-0.5 text-[14px] font-bold text-white backdrop-blur-sm"
+            ? "inline-flex shrink-0 items-center gap-1 rounded-full border border-white/30 bg-black/20 px-2.5 py-0.5 text-[14px] font-bold text-white"
             : "inline-flex shrink-0 items-center gap-1 rounded-full border border-white/25 bg-white/10 px-2 py-0.5 text-[14px] font-semibold text-white"
         }
       >
@@ -867,7 +867,7 @@ function SpotPicker({ spot, spotId, onChoose, variant }: { spot: string; spotId:
         aria-label={`אזור גלישה: ${spot}. לחץ לשינוי`}
         className={
           variant === "glass"
-            ? "inline-flex shrink-0 items-center gap-1 rounded-full border border-white/30 bg-white/10 px-2 py-0.5 text-[15px] font-semibold text-white backdrop-blur max-[399px]:px-1.5"
+            ? "inline-flex shrink-0 items-center gap-1 rounded-full border border-white/30 bg-white/10 px-2 py-0.5 text-[15px] font-semibold text-white max-[399px]:px-1.5"
             : "inline-flex shrink-0 items-center gap-1 rounded-full border border-white/25 bg-white/10 px-2 py-0.5 text-[14px] font-semibold text-white"
         }
       >

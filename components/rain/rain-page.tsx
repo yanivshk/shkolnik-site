@@ -29,7 +29,7 @@ export function RainPage() {
 
   return (
     <div>
-      <div role="tablist" aria-label="תצוגה" className="sticky z-30 mb-2 grid grid-cols-3 gap-1 rounded-2xl border border-royal/10 bg-white/90 p-1 shadow-[0_12px_30px_-20px_rgba(19,48,110,.6)] backdrop-blur" style={{ top: "calc(8px + env(safe-area-inset-top, 0px))" }}>
+      <div role="tablist" aria-label="תצוגה" className="sticky z-30 mb-2 grid grid-cols-3 gap-1 rounded-2xl border border-royal/10 bg-white/95 p-1 shadow-[0_12px_30px_-20px_rgba(19,48,110,.6)]" style={{ top: "calc(8px + env(safe-area-inset-top, 0px))" }}>
         {TABS.map((t) => {
           const on = t.key === tab;
           return (

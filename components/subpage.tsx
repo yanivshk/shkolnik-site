@@ -75,7 +75,7 @@ export function SubPage({ title, subtitle, eyebrow, stats, children, jsonLd, com
           {stats && stats.length > 0 && (
             <div className="mt-5 flex flex-wrap gap-2">
               {stats.map((s) => (
-                <span key={s} className="rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[12px] font-semibold text-white/90 backdrop-blur">{s}</span>
+                <span key={s} className="rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[12px] font-semibold text-white/90">{s}</span>
               ))}
             </div>
           )}
