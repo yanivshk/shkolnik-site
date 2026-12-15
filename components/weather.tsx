@@ -161,7 +161,7 @@ export function WeatherBar({ initial }: { initial: Weather | null }) {
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-label={`מיקום: ${w.name}. לחץ לשינוי`}
-          className="inline-flex items-center gap-1 rounded-full border border-white/30 bg-white/10 px-2 py-0.5 text-[15px] font-semibold text-white backdrop-blur max-[399px]:px-1.5"
+          className="inline-flex items-center gap-1 rounded-full border border-white/30 bg-white/10 px-2 py-0.5 text-[15px] font-semibold text-white max-[399px]:px-1.5"
         >
           <I d={PARTLY} className="h-4 w-4 text-gold" />
           {w.name}
