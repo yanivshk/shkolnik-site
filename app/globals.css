@@ -408,7 +408,7 @@ html.game-touch .edge-handle, html.game-touch .menu-backdrop { display: none; }
 .edge-handle-glow { position: absolute; left: -14px; top: 50%; width: 64px; height: 118px; margin-top: -59px; border-radius: 9999px; pointer-events: none; z-index: -1;
   background: radial-gradient(closest-side, rgba(255,210,63,.55), rgba(255,210,63,0)); opacity: .45; animation: handle-breathe 3.2s ease-in-out infinite; }
 @keyframes handle-breathe { 0%, 100% { opacity: .35; } 50% { opacity: .8; } }
-.edge-handle:active .edge-handle-pill { width: calc(38px + var(--pull, 0) * 10px); box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px rgba(29,74,168,.22), 0 1px 2px rgba(19,48,110,.2), 6px 10px 22px -6px rgba(19,48,110,.6), 0 0 30px -2px rgba(255,210,63,.95); }
+.edge-handle:active .edge-handle-pill { width: 38px; box-shadow: inset 0 1px 0 #fff, inset 0 0 0 1px rgba(29,74,168,.22), 0 1px 2px rgba(19,48,110,.2), 6px 10px 22px -6px rgba(19,48,110,.6), 0 0 30px -2px rgba(255,210,63,.95); }
 /* מעבר לחצי הדרך — השחרור יפתח/יסגור: הלשונית מאירה בזהב והחץ מודגש */
 /* (רק שקיפות ו-transform — בלי צביעה מחדש של צל/רקע ברגע המעבר, כדי שהגרירה לא "תיתקע" בחצי) */
 .edge-handle-gold { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity 140ms var(--ease-out);
@@ -433,16 +433,3 @@ html.game-touch .edge-handle, html.game-touch .menu-backdrop { display: none; }
 .edge-handle-close .edge-handle-glow { left: auto; right: -14px; }
 .edge-handle-close:active .edge-handle-pill { width: 38px; }
 
-/* ===== זמני לבדיקה: כל האפקטים של לשונית התריס כבויים (הילה, נשימה, ברק, הצצה, זוהר צהוב, טשטוש רקע, קו זהב בקצה) ===== */
-.edge-handle-glow, .edge-handle-pill::after, .edge-handle-gold, .menu-edge-seam { display: none !important; }
-.edge-handle-pill, .edge-handle:not(.edge-handle-close) .edge-handle-pill { animation: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; transition: none !important;
-  box-shadow: inset 0 0 0 1px rgba(29,74,168,.16), 0 2px 6px rgba(19,48,110,.25) !important; }
-.edge-handle-pill::before { box-shadow: none !important; }
-.edge-handle-pill svg { filter: none !important; transition: none !important; transform: none !important; }
-.edge-handle-grip { transition: none !important; }
-/* זמני לבדיקה (?st=w / ?st=s) */
-.st-w .tiles-idle { transform: none !important; opacity: 0 !important; }
-.st-s .tiles-root *, .st-s .tiles-root { box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; filter: none !important; }
-.st-a *:not(.tiles-root, .tiles-root *), .st-a *:not(.tiles-root, .tiles-root *)::before, .st-a *:not(.tiles-root, .tiles-root *)::after { animation: none !important; }
-.st-f *:not(.tiles-root, .tiles-root *) { backdrop-filter: none !important; }
-html.st-f *:not(.tiles-root, .tiles-root *) { -webkit-backdrop-filter: none !important; }

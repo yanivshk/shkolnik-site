@@ -162,16 +162,6 @@ const MenuBody = memo(function MenuBody({ navRef, path, onPick }: { navRef: Reac
   );
 });
 
-/** זמני לבדיקה: אפקטי הלשונית בחצי הדרך (הזהבה, הילה, הגדלת החץ, רטט) כבויים. true = מחזיר אותם */
-const THRESHOLD_FX = false;
-/**
- * זמני לבדיקה באייפון: ?st=<אותיות> מכבה חלקים מתנועת התריס (נשמר בדפדפן עד ?st=off)
- * a = בלי אנימציות בעמוד (דגלים, כדורים, טיקר, באנר) · f = בלי זכוכית מטושטשת בעמוד
- * w = התפריט מצויר מראש בתוך המסך (שקוף) · s = תפריט בלי צללים/טשטושים
- * g = כניסת הקבוצות בתפריט · n = תזוזת/שקיפות תוכן התפריט · b = החשכת העמוד · e = צל/דהייה בקצה · h = הלשונית צמודה לקצה
- */
-let ST = "";
-const stOff = (f: string) => ST.includes(f);
 
 export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
   /** כפתור גדול ובולט יותר */ large?: boolean;
@@ -235,19 +225,6 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
   }, [open]);
   /* ---------- ידית המשיכה: מעקב 1:1 אחרי האצבע, ובשחרור — השלמה או חזרה לפי מרחק ומהירות ---------- */
   const [mounted, setMounted] = useState(false);
-  const [stBadge, setStBadge] = useState("");
-  useEffect(() => {
-    try {
-      const q = new URLSearchParams(location.search).get("st");
-      if (q === "off") localStorage.removeItem("shutter-test"); else if (q) localStorage.setItem("shutter-test", q);
-      ST = localStorage.getItem("shutter-test") ?? "";
-    } catch { ST = ""; }
-    document.documentElement.classList.toggle("st-w", ST.includes("w"));
-    document.documentElement.classList.toggle("st-s", ST.includes("s"));
-    document.documentElement.classList.toggle("st-a", ST.includes("a"));
-    document.documentElement.classList.toggle("st-f", ST.includes("f"));
-    setStBadge(ST);
-  }, []);
   // עם ידית משיכה: התפריט נבנה מראש (מוסתר) אחרי הטעינה — כדי שהגרירה תגיב מהפיקסל הראשון, בלי השהיית בנייה
   const [premount, setPremount] = useState(false);
   useEffect(() => {
@@ -307,18 +284,10 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
     };
     const p = Math.max(0, Math.min(1, 1 + tx / s.W)), q = 1 - p, over = Math.max(0, tx);
     put(scroller.current, "transform", `translate3d(${tx}px,0,0)`);
-    if (!stOff("b")) put(backdrop.current, "opacity", String(0.42 * p));
-    // התוכן: מפגר מעט אחרי התפריט, מתבהר לפי ההתקדמות (גם בסגירה — כמו פתיחה הפוכה), ובמשיכת יתר "נדחס" אחורה
-    if (!stOff("n")) put(navEl.current, "transform", `translate3d(${-q * 34 - over * 0.3}px,0,0) scale(${(0.965 + 0.035 * p) * (1 - over * 0.0007)})`);
-    if (!stOff("n")) put(navEl.current, "opacity", String(0.55 + 0.45 * p));
-    // כל קבוצה נכנסת בחלון התקדמות משלה: [0.12+0.07i, 0.5+0.07i]
-    if (!stOff("g")) groupsEl.current.forEach((el, i) => {
-      const k = Math.max(0, Math.min(1, (p - (0.12 + 0.07 * i)) / 0.38)), e = 1 - (1 - k) ** 3;
-      put(el, "transform", `translate3d(${-(1 - e) * 20 - (i === 0 ? over * 0.3 : 0)}px,0,0)`);
-      put(el, "opacity", String(e));
-    });
+    put(backdrop.current, "opacity", String(0.42 * p));
+    // תוכן התפריט זז יחד איתו כגוש אחד (בלי פרלקסה ובלי כניסה מדורגת של קבוצות בזמן גרירה — חוסך ציור מחדש בכל פריים)
     // קצה התפריט: דהייה פנימית (התוכן נגמר ברכות), קו זהב דק, וצל שהתפריט מטיל על העמוד
-    if (edgeEl.current && !stOff("e")) {
+    if (edgeEl.current) {
       put(edgeEl.current, "transform", `translate3d(${s.W + tx}px,0,0)`);
       const [, seam, shade] = edgeEl.current.children as unknown as HTMLElement[];
       put(seam, "opacity", String(Math.min(1, Math.sin(Math.PI * Math.min(p, 1)) * 0.75 + (over > 0 ? 0.2 : 0))));
@@ -326,11 +295,11 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
       put(edgeEl.current, "opacity", p > 0.004 && p < 0.999 || over > 0 ? "1" : "0");
     }
     // הלשונית צמודה לקצה התפריט (גם במשיכה מעבר לסוף — אז היא "נמעכת" מעט)
-    if (s.mode === "open" && handleEl.current && !stOff("h")) {
+    if (s.mode === "open" && handleEl.current) {
       put(handleEl.current, "transform", `translate3d(${Math.max(0, s.W + tx)}px,0,0) scaleX(${over > 0 ? Math.max(0.86, 1 - over / 300) : 1})`);
       if (!sink) handleEl.current.style.setProperty("--pull", String(Math.min(1, p * 2)));
     }
-    if (s.mode === "close" && closeEl.current && !stOff("h")) {
+    if (s.mode === "close" && closeEl.current) {
       put(closeEl.current, "transform", `translate3d(${Math.min(0, tx)}px,0,0)`);
       if (!sink) closeEl.current.style.setProperty("--pull", String(Math.min(1, q * 2)));
     }
@@ -425,9 +394,9 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
     const prog = s.mode === "open" ? s.x / s.W : -(s.x - s.x0) / s.W;
     const will = willOpen.current ? prog > 0.42 : prog > 0.5;
     if (will !== willOpen.current) {
-      if (THRESHOLD_FX && willOpen.current !== null && will) navigator.vibrate?.(8);
+      if (willOpen.current !== null && will) navigator.vibrate?.(8);
       willOpen.current = will;
-      if (THRESHOLD_FX) (s.mode === "open" ? handleEl.current : closeEl.current)?.classList.toggle("will-open", will);
+      (s.mode === "open" ? handleEl.current : closeEl.current)?.classList.toggle("will-open", will);
     }
   };
   /** סגירה מלאה: מסתירים מיד (התפריט כבר מחוץ למסך) ורק אחר כך מנקים את ההיסט — בלי הבזק */
@@ -498,7 +467,6 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
 
   return (
     <>
-      {stBadge && mounted && createPortal(<div style={{ position: "fixed", left: 8, bottom: 8, zIndex: 9999, background: "#b91c1c", color: "#fff", font: "600 12px system-ui", padding: "3px 8px", borderRadius: 8, pointerEvents: "none" }}>בדיקה: {stBadge}</div>, document.body)}
       {button && <button
         type="button"
         onClick={openMenu}
