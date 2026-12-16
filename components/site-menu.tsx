@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { ShareButton } from "@/components/share-button";
 import { ScrollTrack } from "@/components/scroll-track";
+import { HomePill } from "@/components/home-pill";
 
 /** כל דפי האתר (רשימה שטוחה — משמשת גם את כפתור השיתוף לשם הדף) */
 export const MENU = [
@@ -434,6 +435,8 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
   };
 
   const [path, setPath] = useState("");
+  const [here, setHere] = useState("/");
+  useEffect(() => { setHere(location.pathname.replace(/\/$/, "") || "/"); }, []);
   const pickTile = useCallback(() => { setShown(false); setOpen(false); }, []);
   // מחוון גלילה: כמה מהתפריט נגלל (0–1), והאם יש בכלל מה לגלול
   const scroller = useRef<HTMLDivElement>(null);
@@ -482,6 +485,10 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
         <svg viewBox="0 0 24 24" className={large ? "h-6 w-6" : "h-5 w-5"} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 7h16M4 12h16M4 17h16" /></svg>
       </button>}
 
+      {mounted && edgeHandle && (here !== "/" || open) && createPortal(
+        <HomePill scrollerRef={scroller} menuOpen={open} onHome={() => { if (here === "/") { closeMenu(); return; } setShown(false); setOpen(false); router.push("/"); }} />,
+        document.body,
+      )}
       {mounted && edgeHandle && createPortal(<div ref={backdrop} className="menu-backdrop" aria-hidden />, document.body)}
       {mounted && edgeHandle && createPortal(<div ref={edgeEl} className="menu-edge" aria-hidden><span className="menu-edge-fade" /><span className="menu-edge-seam" /><span className="menu-edge-shade" /></div>, document.body)}
       {edgeHandle && mounted && !open && createPortal(
