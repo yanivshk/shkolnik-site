@@ -53,7 +53,7 @@ export function SubPage({ title, subtitle, eyebrow, stats, children, jsonLd, com
           <div
             id="page-title-bar"
             className={`${stickyTitle ? "sticky z-40 shadow-[0_-20px_0_0_var(--color-night),0_14px_34px_-22px_rgba(19,48,110,0.8)]" : "relative shadow-[0_14px_34px_-22px_rgba(19,48,110,0.8)]"} isolate overflow-hidden rounded-2xl bg-gradient-to-br from-navy via-royal to-royal-2 px-4 py-2.5 text-white`}
-            style={stickyTitle ? { top: "calc(8px + env(safe-area-inset-top, 0px))" } : undefined}
+            style={stickyTitle ? { top: "calc(54px + env(safe-area-inset-top, 0px))" } : undefined}
           >
             <div className="maccabi-stripes absolute inset-0 -z-10" />
             <h1 className="text-[22px] font-black leading-tight">{title}</h1>

@@ -73,14 +73,15 @@ export default function YanivShkolnikArticle() {
       <header className="mx-auto flex max-w-3xl items-center justify-between px-4 pt-5">
         <NavArrows />
         <span className="flex items-center gap-2">
-          <RakMaccabi variant="blue" />
           <MaccabiLogo className="h-9 w-9" />
           <ShareButton />
           <SiteMenu />
         </span>
       </header>
+      {/* "רק מכבי" בשורה משלו — כדי שכפתור "למסך הבית" שבמרכז העליון לא יסתיר אותו */}
+      <div className="mx-auto mt-3 flex max-w-3xl justify-start px-4"><RakMaccabi variant="blue" /></div>
 
-      <main className="mx-auto max-w-3xl px-4 pb-20 pt-8">
+      <main className="mx-auto max-w-3xl px-4 pb-20 pt-5">
         <article>
           <div className="relative overflow-hidden rounded-[var(--radius-card)] bg-gradient-to-br from-navy via-royal to-royal-2 px-6 py-10 text-white">
             <div className="maccabi-stripes absolute inset-0" />

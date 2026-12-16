@@ -433,3 +433,17 @@ html.game-touch .edge-handle, html.game-touch .menu-backdrop { display: none; }
 .edge-handle-close .edge-handle-glow { left: auto; right: -14px; }
 .edge-handle-close:active .edge-handle-pill { width: 38px; }
 
+
+/* כפתור "למסך הבית" — כמוסה קבועה במרכז העליון; בגלילה למטה מתכווצת לעיגול */
+.home-pill { position: fixed; top: calc(10px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 90;
+  display: inline-flex; align-items: center; gap: 0; height: 36px; padding: 4px; border-radius: 9999px; direction: rtl;
+  background: rgba(11,26,63,.92); color: #fff; box-shadow: 0 8px 22px -10px rgba(11,26,63,.8), inset 0 0 0 1px rgba(255,255,255,.12);
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.home-pill-ic { width: 28px; height: 28px; flex: none; border-radius: 50%; display: grid; place-items: center; background: #ffd23f; color: #0b1a3f; }
+.home-pill-ic svg { width: 17px; height: 17px; }
+.home-pill-t { overflow: hidden; white-space: nowrap; max-width: 90px; padding: 0 8px 0 10px; font: 600 13px/1 inherit; font-family: inherit; color: #ffe27a;
+  transition: max-width 260ms var(--ease-out), opacity 200ms var(--ease-out), padding 260ms var(--ease-out); }
+.home-pill.is-small .home-pill-t { max-width: 0; opacity: 0; padding: 0; }
+.home-pill:active { transform: translateX(-50%) scale(.95); }
+@media (prefers-reduced-motion: reduce) { .home-pill-t { transition: none; } }
+@media (max-width: 399px) { .home-pill { left: calc(50% + 24px); } .home-pill-t { font-size: 12.5px; padding: 0 7px 0 8px; } }
