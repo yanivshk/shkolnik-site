@@ -234,6 +234,9 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
     return () => clearTimeout(t);
   }, [edgeHandle]);
   const viaDrag = useRef(false);
+  // זמן המחווה האחרונה על התריס / פתיחת התפריט — באייפון גרירה מקצה המסך מפעילה גם את "אחורה" של הדפדפן;
+  // "אחורה" שמגיע כחלק מאותה מחווה לא אמור להוביל לעמוד הבית
+  const lastGesture = useRef(0);
   // החלקה אחורה של הדפדפן (למשל מקצה המסך באייפון) בתוך אריח: קודם פותחת את התפריט הראשי, ורק אחר כך חוזרת לעמוד הבית.
   // מוסיפים רשומת היסטוריה "שומרת" לאותה כתובת; כשהיא נשלפת — פותחים את התפריט במקום לעזוב את העמוד.
   useEffect(() => {
@@ -243,6 +246,7 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
     const t = setTimeout(guard, 300);
     const onPop = () => {
       if (location.pathname !== here || history.state?.sbGuard) return;
+      if (g.current || Date.now() - lastGesture.current < 1500) { setTimeout(guard, 60); return; } // חלק מגרירת התריס — נשארים בתפריט
       if (openRef.current) { setTimeout(() => router.push("/"), 40); return; } // אחרי שהנתב של Next מסיים לטפל בחזרה
       // באמצע משחק (שליטה במגע פעילה) — לא פותחים תפריט מעל המשחק; רק מחזירים את הרשומה השומרת
       if (!document.documentElement.classList.contains("game-touch")) { viaDrag.current = false; setOpen(true); }
@@ -362,6 +366,7 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
     willOpen.current = null;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     if (closeTimer.current) { clearTimeout(closeTimer.current); closeTimer.current = null; }
+    lastGesture.current = Date.now();
     g.current = { mode, id: e.pointerId, x0: e.clientX, x: e.clientX, t: e.timeStamp, t0: e.timeStamp, v: 0, W: window.innerWidth, moved: false };
     groupsEl.current = scroller.current ? Array.from(scroller.current.querySelectorAll<HTMLElement>(".menu-group")) : [];
     // התחלה מיידית, בלי שום עדכון מצב של React: התפריט כבר בנוי ומצויר מראש מחוץ למסך — רק מזיזים אותו
@@ -410,7 +415,7 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
     setMenuCover(false);
     requestAnimationFrame(() => requestAnimationFrame(clearStyles));
   };
-  const finishOpen = () => { g.current = null; clearStyles(); viaDrag.current = true; setOpen(true); setShown(true); };
+  const finishOpen = () => { lastGesture.current = Date.now(); g.current = null; clearStyles(); viaDrag.current = true; setOpen(true); setShown(true); };
   const onDragUp = (e: React.PointerEvent) => {
     const s = g.current; if (!s || s.id !== e.pointerId) return;
     suppressClick.current = true;
