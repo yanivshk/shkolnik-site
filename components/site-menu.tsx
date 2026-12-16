@@ -235,6 +235,21 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
     return () => clearTimeout(t);
   }, [edgeHandle]);
   const viaDrag = useRef(false);
+  // הגענו לעמוד הבית ב"אחורה" מתוך אריח — פותחים את תפריט האריחים (במקום להשאיר את עמוד הבית החשוף)
+  useEffect(() => {
+    if (!edgeHandle || (location.pathname.replace(/\/$/, "") || "/") !== "/") return;
+    const take = (k: string) => { try { const v = Number(sessionStorage.getItem(k) || 0); sessionStorage.removeItem(k); return v; } catch { return 0; } };
+    const check = (cameBack: boolean) => {
+      const spa = take("sb-open-menu"), doc = take("sb-left-tile");
+      const fresh = (v: number) => v > 0 && Date.now() - v < 5000;
+      if (fresh(spa) || (cameBack && fresh(doc))) { viaDrag.current = false; setOpen(true); setShown(true); }
+    };
+    const nav = performance.getEntriesByType?.("navigation")[0] as PerformanceNavigationTiming | undefined;
+    check(nav?.type === "back_forward");
+    const onShow = (e: PageTransitionEvent) => { if (e.persisted) check(true); };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, [edgeHandle]);
   // זמן המחווה האחרונה על התריס / פתיחת התפריט — באייפון גרירה מקצה המסך מפעילה גם את "אחורה" של הדפדפן;
   // "אחורה" שמגיע כחלק מאותה מחווה לא אמור להוביל לעמוד הבית
   const lastGesture = useRef(0);
@@ -246,15 +261,31 @@ export function SiteMenu({ large = false, edgeHandle = true, button = true }: {
     const guard = () => { if (location.pathname === here && !history.state?.sbGuard) history.pushState({ ...(history.state ?? {}), sbGuard: 1 }, "", location.href); };
     const t = setTimeout(guard, 300);
     const onPop = () => {
-      if (location.pathname !== here || history.state?.sbGuard) return;
+      if (location.pathname !== here) {
+        // הדפדפן יצא מהאריח לעמוד הבית בעצמו (באייפון: החלקה מקצה המסך / גרירת התריס, כשרשומת השמירה דולגה) —
+        // מסמנים לעמוד הבית לפתוח מיד את תפריט האריחים: צעד אחד אחורה מאריח = התפריט הראשי, תמיד
+        const toHome = (location.pathname.replace(/\/$/, "") || "/") === "/";
+        if (toHome && (!openRef.current || g.current || Date.now() - lastGesture.current < 1500)) {
+          try { sessionStorage.setItem("sb-open-menu", String(Date.now())); } catch { /* ignore */ }
+        }
+        return;
+      }
+      if (history.state?.sbGuard) return;
       if (g.current || Date.now() - lastGesture.current < 1500) { setTimeout(guard, 60); return; } // חלק מגרירת התריס — נשארים בתפריט
       if (openRef.current) { setTimeout(() => router.push("/"), 40); return; } // אחרי שהנתב של Next מסיים לטפל בחזרה
       // באמצע משחק (שליטה במגע פעילה) — לא פותחים תפריט מעל המשחק; רק מחזירים את הרשומה השומרת
       if (!document.documentElement.classList.contains("game-touch")) { viaDrag.current = false; setOpen(true); }
       setTimeout(guard, 60);
     };
+    // יציאה מהאריח במעבר דף מלא (למשל "אחורה" של הדפדפן לעמוד הבית) — רושמים; עמוד הבית יבדוק שהגיע ב"אחורה"
+    const onHide = () => {
+      if (!openRef.current || g.current || Date.now() - lastGesture.current < 1500) {
+        try { sessionStorage.setItem("sb-left-tile", String(Date.now())); } catch { /* ignore */ }
+      }
+    };
     window.addEventListener("popstate", onPop);
-    return () => { clearTimeout(t); window.removeEventListener("popstate", onPop); };
+    window.addEventListener("pagehide", onHide);
+    return () => { clearTimeout(t); window.removeEventListener("popstate", onPop); window.removeEventListener("pagehide", onHide); };
   }, [edgeHandle, router]);
   const backdrop = useRef<HTMLDivElement>(null);
   const navEl = useRef<HTMLElement>(null);
