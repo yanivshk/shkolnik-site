@@ -498,6 +498,7 @@ const placeKey = (p: WxPlace) => `${p.name}|${p.lat.toFixed(3)}|${p.lon.toFixed(
 const PRESET_CITIES: WxPlace[] = [
   { name: "תל אביב", lat: 32.0853, lon: 34.7818 },
   { name: "לוד", lat: 31.951, lon: 34.8881 },
+  { name: "נס ציונה", lat: 31.9293, lon: 34.7987 },
   { name: "בת ים", lat: 32.0171, lon: 34.7454 },
   { name: "אשדוד", lat: 31.8014, lon: 34.6435 },
   { name: "חיפה", lat: 32.794, lon: 34.9896 },
