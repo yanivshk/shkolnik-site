@@ -3,7 +3,8 @@
 import { useRef, useState } from "react";
 
 /**
- * שליטה למשחקי פלטפורמה בטלפון: ג'ויסטיק משמאל (תנועה וטיפוס) וכפתור קפיצה מימין — שתי אצבעות בבת אחת.
+ * שליטה למשחקי פלטפורמה בטלפון: כפתור קפיצה משמאל (יד שמאל) וג'ויסטיק מימין (יד ימין — תנועה וטיפוס), שתי אצבעות בבת אחת.
+ * כלל האתר: בכל משחק שדורש שתי ידיים — התנועה ביד ימין והכפתור בצד שמאל.
  * הג'ויסטיק עובד ממקום הנגיעה: גרירה של ~14 פיקסלים לכל כיוון מספיקה.
  */
 export function PlatformPad({ onStick, onJump, onTouch, active }: { onStick: (x: number, y: number) => void; onJump: () => void; onTouch: () => void; active: boolean }) {
@@ -49,6 +50,18 @@ export function PlatformPad({ onStick, onJump, onTouch, active }: { onStick: (x:
 
   return (
     <div className={`flex w-full max-w-[460px] items-center justify-between gap-3 px-1 ${active ? "" : "opacity-90"}`} dir="ltr">
+      <button
+        type="button"
+        aria-label="קפיצה"
+        onPointerDown={jump}
+        onPointerUp={() => setJumping(false)} onPointerCancel={() => setJumping(false)} onPointerLeave={() => setJumping(false)}
+        className={`grid h-[96px] w-[96px] touch-none select-none place-items-center rounded-full bg-gradient-to-b from-[#ffe27a] to-[#f0be16] text-navy shadow-[0_5px_0_#b98c00,0_14px_26px_-12px_rgba(11,26,63,.7)] transition-transform duration-75 ${jumping ? "translate-y-[3px] shadow-[0_2px_0_#b98c00]" : ""}`}
+      >
+        <span className="flex flex-col items-center leading-none">
+          <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 19V6M6 11l6-6 6 6" /></svg>
+          <span className="mt-0.5 text-[14px] font-black">קפיצה</span>
+        </span>
+      </button>
       <div
         role="group"
         aria-label="ג'ויסטיק — גררו לכיוון ההליכה; למעלה ולמטה לטיפוס בסולם ובחבל"
@@ -63,18 +76,6 @@ export function PlatformPad({ onStick, onJump, onTouch, active }: { onStick: (x:
           <span ref={knob} className="h-[34px] w-[34px] rounded-full bg-gradient-to-b from-[#ffe27a] to-[#e8b400] shadow-[0_3px_0_#b98c00,0_6px_14px_-6px_rgba(11,26,63,.6)] transition-transform duration-75" />
         </span>
       </div>
-      <button
-        type="button"
-        aria-label="קפיצה"
-        onPointerDown={jump}
-        onPointerUp={() => setJumping(false)} onPointerCancel={() => setJumping(false)} onPointerLeave={() => setJumping(false)}
-        className={`grid h-[96px] w-[96px] touch-none select-none place-items-center rounded-full bg-gradient-to-b from-[#ffe27a] to-[#f0be16] text-navy shadow-[0_5px_0_#b98c00,0_14px_26px_-12px_rgba(11,26,63,.7)] transition-transform duration-75 ${jumping ? "translate-y-[3px] shadow-[0_2px_0_#b98c00]" : ""}`}
-      >
-        <span className="flex flex-col items-center leading-none">
-          <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 19V6M6 11l6-6 6 6" /></svg>
-          <span className="mt-0.5 text-[14px] font-black">קפיצה</span>
-        </span>
-      </button>
     </div>
   );
 }
