@@ -2,7 +2,7 @@
 
 import { RaceFrame, type RaceAdapter } from "@/components/race-frame";
 import {
-  COLS, GRID_C, GRID_R, H, PH, ROOMS, ROWS, T, TOP, W, deserialize, enemyPos, isDark, laserCells, laserOn, newGame, pressJump, roomDef, serialize, setInput, step, tileAt, type Game,
+  COLS, GRID_C, GRID_R, H, PH, ROOMS, ROWS, T, TOP, W, deserialize, enemyPos, floorOf, isDark, laserCells, laserOn, newGame, pressJump, roomAt, serialize, setInput, step, tileAt, type Game,
 } from "@/lib/cave-game";
 
 /**
@@ -17,7 +17,8 @@ const KEY_COL: Record<string, string> = { y: "#ffd23f", b: "#38bdf8", r: "#ff3b4
 let cache: { key: string; cv: HTMLCanvasElement } | null = null;
 function staticRoom(g: Game): HTMLCanvasElement {
   const { c, r } = g.room;
-  let key = `${c},${r}|${g.level}|`;
+  const ice = floorOf(g).theme === "ice";
+  let key = `${c},${r}|${g.level}|${ice}|`;
   for (let row = 0; row < ROWS; row++) for (let col = 0; col < COLS; col++) { const ch = tileAt(g, col, row); key += "#cHYBR|".includes(ch) ? ch : "."; }
   if (cache?.key === key) return cache.cv;
   const cv = cache?.cv ?? document.createElement("canvas");
@@ -26,18 +27,18 @@ function staticRoom(g: Game): HTMLCanvasElement {
   x.setTransform(2, 0, 0, 2, 0, 0);
   // רקע: קיר מערה עמוק עם שכבות
   const bg = x.createLinearGradient(0, 0, 0, H - TOP);
-  bg.addColorStop(0, "#101d42"); bg.addColorStop(1, "#0a1430");
+  bg.addColorStop(0, ice ? "#0d2a45" : "#101d42"); bg.addColorStop(1, ice ? "#081a30" : "#0a1430");
   x.fillStyle = bg; x.fillRect(0, 0, W, H - TOP);
   for (let i = 0; i < 46; i++) { // אבנים רחוקות ברקע — עדינות
     const px = hash(i, c * 9 + r) * W, py = hash(i + 50, r * 7 + c) * (H - TOP), rr = 4 + hash(i, 3) * 9;
-    x.fillStyle = `rgba(52,84,160,${0.05 + hash(i, 9) * 0.06})`; x.beginPath(); x.ellipse(px, py, rr * 1.5, rr, hash(i, 4) * 3, 0, Math.PI * 2); x.fill();
+    x.fillStyle = ice ? `rgba(120,200,240,${0.04 + hash(i, 9) * 0.05})` : `rgba(52,84,160,${0.05 + hash(i, 9) * 0.06})`; x.beginPath(); x.ellipse(px, py, rr * 1.5, rr, hash(i, 4) * 3, 0, Math.PI * 2); x.fill();
   }
   // סדקים ונטיפים דקים
   x.strokeStyle = "rgba(90,120,200,.12)"; x.lineWidth = 1;
   for (let i = 0; i < 10; i++) { const px = hash(i, 77 + c) * W, py = hash(i, 91 + r) * (H - TOP); x.beginPath(); x.moveTo(px, py); x.lineTo(px + 6, py + 10); x.lineTo(px + 3, py + 18); x.stroke(); }
   for (let row = 0; row < ROWS; row++) for (let col = 0; col < COLS; col++) {
     const ch = tileAt(g, col, row), X = col * T, Y = row * T;
-    if (ch === "#") rock(x, g, col, row, X, Y);
+    if (ch === "#") rock(x, g, col, row, X, Y, ice);
     else if (ch === "c") crumbleTile(x, X, Y);
     else if (ch === "H") ladder(x, X, Y, tileAt(g, col, row - 1) !== "H");
     else if (ch === "|") rope(x, X, Y, row, tileAt(g, col, row - 1) !== "|");
@@ -46,11 +47,12 @@ function staticRoom(g: Game): HTMLCanvasElement {
   cache = { key, cv };
   return cv;
 }
-function rock(x: CanvasRenderingContext2D, g: Game, col: number, row: number, X: number, Y: number) {
+function rock(x: CanvasRenderingContext2D, g: Game, col: number, row: number, X: number, Y: number, ice = false) {
   const open = (dc: number, dr: number) => { const t = tileAt(g, col + dc, row + dr); return t !== "#" && t !== "c"; };
   const h = hash(col + g.room.c * 20, row + g.room.r * 22);
   const base = x.createLinearGradient(X, Y, X, Y + T);
-  base.addColorStop(0, `hsl(222, 38%, ${27 + h * 5}%)`); base.addColorStop(1, `hsl(224, 42%, ${19 + h * 4}%)`);
+  if (ice) { base.addColorStop(0, `hsl(198, 45%, ${32 + h * 6}%)`); base.addColorStop(1, `hsl(205, 50%, ${22 + h * 5}%)`); }
+  else { base.addColorStop(0, `hsl(222, 38%, ${27 + h * 5}%)`); base.addColorStop(1, `hsl(224, 42%, ${19 + h * 4}%)`); }
   x.fillStyle = base; x.fillRect(X, Y, T, T);
   // חלוקה לאבנים
   x.strokeStyle = "rgba(6,12,30,.45)"; x.lineWidth = 1;
@@ -58,14 +60,23 @@ function rock(x: CanvasRenderingContext2D, g: Game, col: number, row: number, X:
   if (row % 2 === 0) { x.moveTo(X + 10.5, Y); x.lineTo(X + 10.5, Y + 10); } else { x.moveTo(X + 0.5, Y + 10); x.lineTo(X + 0.5, Y + T); }
   x.moveTo(X, Y + 10.5); x.lineTo(X + T, Y + 10.5); x.stroke();
   // עורק זהב נדיר
-  if (h > 0.9) { x.strokeStyle = "rgba(255,210,63,.55)"; x.lineWidth = 1.2; x.beginPath(); x.moveTo(X + 3, Y + 14); x.quadraticCurveTo(X + 9, Y + 8, X + 17, Y + 12); x.stroke(); }
+  if (ice && h > 0.82) { // גביש קרח
+    x.fillStyle = "rgba(186,230,253,.55)"; x.beginPath(); x.moveTo(X + 6, Y + 15); x.lineTo(X + 9, Y + 6); x.lineTo(X + 12, Y + 15); x.fill();
+    x.fillStyle = "rgba(255,255,255,.5)"; x.fillRect(X + 8.5, Y + 8, 1, 5);
+  } else if (h > 0.9) { x.strokeStyle = "rgba(255,210,63,.55)"; x.lineWidth = 1.2; x.beginPath(); x.moveTo(X + 3, Y + 14); x.quadraticCurveTo(X + 9, Y + 8, X + 17, Y + 12); x.stroke(); }
   // קצוות חשופים: אור מלמעלה, צל מלמטה
   if (open(0, -1)) {
-    x.fillStyle = "#4a6bb8"; x.fillRect(X, Y, T, 3);
-    x.fillStyle = "rgba(255,226,122,.35)"; x.fillRect(X, Y, T, 1);
+    x.fillStyle = ice ? "#cfefff" : "#4a6bb8"; x.fillRect(X, Y, T, 3); // שלג/כפור על הקצה העליון
+    x.fillStyle = ice ? "rgba(255,255,255,.8)" : "rgba(255,226,122,.35)"; x.fillRect(X, Y, T, 1);
     if (hash(col, row * 3) > 0.6) { x.fillStyle = "rgba(110,190,140,.55)"; x.fillRect(X + 2 + hash(col, 1) * 12, Y - 2, 3, 2); } // טחב
   }
-  if (open(0, 1)) { x.fillStyle = "rgba(0,0,0,.35)"; x.fillRect(X, Y + T - 3, T, 3); }
+  if (open(0, 1)) {
+    x.fillStyle = "rgba(0,0,0,.35)"; x.fillRect(X, Y + T - 3, T, 3);
+    if (ice) { // נטיפי קרח
+      x.fillStyle = "rgba(207,239,255,.85)";
+      for (let i = 0; i < 2; i++) { const ix = X + 4 + i * 9 + hash(col, row + i) * 3, len = 4 + hash(row, col + i) * 7; x.beginPath(); x.moveTo(ix, Y + T); x.lineTo(ix + 3, Y + T); x.lineTo(ix + 1.5, Y + T + len); x.fill(); }
+    }
+  }
   if (open(-1, 0)) { x.fillStyle = "rgba(120,150,220,.18)"; x.fillRect(X, Y, 2, T); }
   if (open(1, 0)) { x.fillStyle = "rgba(0,0,0,.25)"; x.fillRect(X + T - 2, Y, 2, T); }
 }
@@ -243,11 +254,11 @@ function render(x: CanvasRenderingContext2D, g: Game, t: number) {
     const mx = W - 10 - (GRID_C - cc) * 13, my = 5 + rr * 10, here = cc === c && rr === r, seen = g.visited[rr * GRID_C + cc];
     x.fillStyle = here ? "#ffd23f" : seen ? "#7aa2f7" : "rgba(255,255,255,.14)";
     x.beginPath(); x.roundRect(mx, my, 11, 8, 2); x.fill();
-    if (rr === GRID_R - 1 && cc === GRID_C - 1 && !here) { x.fillStyle = "rgba(255,210,63,.8)"; x.beginPath(); x.arc(mx + 5.5, my + 4, 1.6, 0, Math.PI * 2); x.fill(); }
+    if (floorOf(g).rooms[rr][cc].map.some((row) => row.includes("G")) && !here) { x.fillStyle = "rgba(255,210,63,.8)"; x.beginPath(); x.arc(mx + 5.5, my + 4, 1.6, 0, Math.PI * 2); x.fill(); }
   }
   // שם החדר
   x.fillStyle = "#e2e8f0"; x.font = "700 12px system-ui, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
-  x.fillText(roomDef(c, r)!.name, W / 2 - 18, TOP / 2);
+  x.fillText(roomAt(g)!.name, W / 2 - 18, TOP / 2);
   // מלאי (משמאל)
   let ix = 14;
   for (const k of g.keys) { keyIcon(x, ix + 4, TOP / 2, KEY_COL[k], 1.05); ix += 22; }
@@ -279,6 +290,17 @@ function render(x: CanvasRenderingContext2D, g: Game, t: number) {
     } else if (ch === "L") {
       x.fillStyle = "#334155"; x.beginPath(); x.roundRect(X + 3, Y + 4, 14, 12, 3); x.fill();
       x.fillStyle = lon ? "#f43f5e" : "#7f1d1d"; x.beginPath(); x.arc(X + 10, Y + 13, 2.6, 0, Math.PI * 2); x.fill();
+    } else if (ch === "<" || ch === ">") {
+      // חגורה נעה: מסילה מתכתית עם חיצים שזזים בכיוון הדחיפה
+      x.fillStyle = "#3b4a63"; x.fillRect(X, Y, T, T);
+      x.fillStyle = "#64748b"; x.fillRect(X, Y, T, 5);
+      x.fillStyle = "#0f172a"; x.fillRect(X, Y + 5, T, 1.5);
+      const d = ch === ">" ? 1 : -1, off = ((t * 50 * d) % 10 + 10) % 10;
+      x.save(); x.beginPath(); x.rect(X, Y, T, 5); x.clip();
+      x.strokeStyle = "#7dd3fc"; x.lineWidth = 1.4;
+      for (let k = -1; k < 3; k++) { const ax = X + k * 10 + off; x.beginPath(); x.moveTo(ax - 2 * d, Y + 0.5); x.lineTo(ax + 1.5 * d, Y + 2.5); x.lineTo(ax - 2 * d, Y + 4.5); x.stroke(); }
+      x.restore();
+      x.fillStyle = "#1e293b"; for (const gx of [4, 16]) { x.beginPath(); x.arc(X + gx, Y + 12, 3, 0, Math.PI * 2); x.fill(); }
     } else if (ch === "$") gem(x, X + 10, Y + 10, t);
     else if (ch === "y" || ch === "b" || ch === "r") { const b = Math.sin(t * 3 + col) * 1.5; x.fillStyle = `${KEY_COL[ch]}33`; x.beginPath(); x.arc(X + 10, Y + 10 + b, 10, 0, Math.PI * 2); x.fill(); keyIcon(x, X + 9, Y + 10 + b, KEY_COL[ch], 1.2); }
     else if (ch === "T") torchIcon(x, X + 10, Y + 10, t, 1.3);
