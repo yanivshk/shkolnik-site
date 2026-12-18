@@ -447,3 +447,5 @@ html.game-touch .edge-handle, html.game-touch .menu-backdrop { display: none; }
 .home-pill:active { transform: translateX(-50%) scale(.95); }
 @media (prefers-reduced-motion: reduce) { .home-pill-t { transition: none; } }
 @media (max-width: 399px) { .home-pill { left: calc(50% + 24px); } .home-pill-t { font-size: 12.5px; padding: 0 7px 0 8px; } }
+/* חלון פתוח (בחירת מיקום וכד') — כפתור "למסך הבית" נעלם כדי לא להסתיר את כותרת החלון */
+body:has([role="dialog"]:not(.tiles-root)) .home-pill { opacity: 0; pointer-events: none; }
