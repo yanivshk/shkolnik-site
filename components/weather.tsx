@@ -32,15 +32,20 @@ const PARTLY = "M8 3v1.5M3.5 8H5M4.8 4.8l1 1M11.2 4.8l-1 1M10.5 9.5a3 3 0 1 0-4.
 const RAIN = "M7 15h10a4 4 0 0 0 .6-8A6 6 0 0 0 6 6.5 4.3 4.3 0 0 0 7 15zM8 18l-1 3M12 18l-1 3M16 18l-1 3";
 const STORM = "M7 15h10a4 4 0 0 0 .6-8A6 6 0 0 0 6 6.5 4.3 4.3 0 0 0 7 15zM12 15l-2 4h3l-2 4";
 const FOG = "M4 10h16M6 14h12M8 18h8M7 6h10";
-/** ערים לבחירה מהירה — אותן ערים של הסרגל באריח "ים, רוח, גלים" */
-const QUICK: Place[] = [
+/** ערים קבועות לבחירה מהירה — אותה רשימה של אריח "ים, רוח, גלים" */
+const PRESET_CITIES: Place[] = [
   { name: "תל אביב", country: "ישראל", lat: 32.0853, lon: 34.7818 },
+  { name: "לוד", country: "ישראל", lat: 31.951, lon: 34.8881 },
   { name: "בת ים", country: "ישראל", lat: 32.0171, lon: 34.7454 },
   { name: "אשדוד", country: "ישראל", lat: 31.8014, lon: 34.6435 },
   { name: "חיפה", country: "ישראל", lat: 32.794, lon: 34.9896 },
-  { name: "ירושלים", country: "ישראל", lat: 31.7683, lon: 35.2137 },
+  { name: "קיסריה", country: "ישראל", lat: 32.519, lon: 34.9045 },
+  { name: "קרית שמונה", country: "ישראל", lat: 33.2073, lon: 35.5697 },
+  { name: "אילת", country: "ישראל", lat: 29.5577, lon: 34.9519 },
+  { name: "ים המלח", country: "ישראל", lat: 31.2005, lon: 35.3625 },
+  { name: "באר שבע", country: "ישראל", lat: 31.252, lon: 34.7915 },
+  { name: "שדה בוקר", country: "ישראל", lat: 30.8738, lon: 34.7925 },
 ];
-const CITY = "M3 21h18M5 21V10l4-3 4 3v11M13 21V6l3-3 3 3v15M8 13h2M8 17h2M15.5 9h1M15.5 13h1M15.5 17h1";
 const SNOW = "M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9";
 const DROP = "M12 3s6 6.4 6 10.5a6 6 0 0 1-12 0C6 9.4 12 3 12 3z";
 const UMBRELLA = "M12 3a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9zM12 12v6.5a2 2 0 0 1-4 0";
@@ -73,10 +78,12 @@ export function WeatherBar({ initial }: { initial: Weather | null }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState<Place[]>([]);
   const [busy, setBusy] = useState(false);
-  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [searched, setSearched] = useState("");
+  // החלון צמוד לחלק הנראה של המסך (מעל המקלדת בטלפון) — כמו באריח "ים, רוח, גלים"
+  const [vv, setVv] = useState<{ top: number; height: number } | null>(null);
   const placeRef = useRef<Place | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
-  const popRef = useRef<HTMLDivElement>(null);
 
   async function load(p: Place) {
     try {
@@ -101,11 +108,14 @@ export function WeatherBar({ initial }: { initial: Weather | null }) {
   }
 
   useEffect(() => {
-    if (q.trim().length < 2) { setResults([]); return; }
+    const term = q.trim();
+    setResults([]); setSearched("");
+    if (term.length < 2) { setSearching(false); return; }
+    setSearching(true);
     let live = true;
     const t = setTimeout(async () => {
-      const list = await search(q.trim());
-      if (live) setResults(list);
+      const list = await search(term);
+      if (live) { setResults(list); setSearched(term); setSearching(false); }
     }, 300);
     return () => { live = false; clearTimeout(t); };
   }, [q]);
@@ -130,31 +140,26 @@ export function WeatherBar({ initial }: { initial: Weather | null }) {
     else setResults([]);
   }
 
-  // החלונית מוצגת מחוץ לאזור הכחול (portal), כדי שלא תיחתך ותהיה לחיצה
-  const place = useCallback(() => {
-    const r = barRef.current?.getBoundingClientRect();
-    if (r) setPos({ top: r.bottom + 8, right: window.innerWidth - r.right });
-  }, []);
-
   useLayoutEffect(() => {
     if (!open) return;
-    place();
-    const onDown = (e: PointerEvent) => {
-      const t = e.target as Node;
-      if (!popRef.current?.contains(t) && !barRef.current?.contains(t)) setOpen(false);
-    };
+    const v = window.visualViewport;
+    const fit = () => setVv({ top: v?.offsetTop ?? 0, height: v?.height ?? window.innerHeight });
+    fit();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, { passive: true });
-    document.addEventListener("pointerdown", onDown);
+    const root = document.documentElement, prev = root.style.overflow;
+    root.style.overflow = "hidden"; // הדף מאחורי החלון לא נגלל
+    v?.addEventListener("resize", fit);
+    v?.addEventListener("scroll", fit);
+    window.addEventListener("resize", fit);
     document.addEventListener("keydown", onKey);
     return () => {
-      window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", place);
-      document.removeEventListener("pointerdown", onDown);
+      root.style.overflow = prev;
+      v?.removeEventListener("resize", fit);
+      v?.removeEventListener("scroll", fit);
+      window.removeEventListener("resize", fit);
       document.removeEventListener("keydown", onKey);
     };
-  }, [open, place]);
+  }, [open]);
 
   if (!w) return null;
   const c = condition(w.code, w.isDay);
@@ -178,52 +183,76 @@ export function WeatherBar({ initial }: { initial: Weather | null }) {
         </button>
       </div>
 
-      {open && pos && createPortal(
-        <div
-          ref={popRef}
-          className="glass-strong fixed z-[70] w-[min(92vw,300px)] !bg-white/95 rounded-2xl p-3 text-ink shadow-xl"
-          style={{ top: pos.top, right: pos.right }}
-          dir="rtl"
-        >
-          <p className="mb-2 text-[12px] font-semibold text-muted">בחירה מהירה</p>
-          <ul className="mb-3 grid grid-cols-5 gap-1">
-            {QUICK.map((p) => {
-              const on = w.name === p.name;
-              return (
-                <li key={p.name}>
-                  <button
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => choose(p)}
-                    className={`flex w-full flex-col items-center gap-0.5 rounded-xl px-0.5 py-1.5 text-[11.5px] leading-tight transition-colors ${on ? "bg-gold/80 font-extrabold text-navy shadow-[inset_0_0_0_1px_rgba(255,210,63,1)]" : "bg-royal/[0.05] font-semibold text-royal hover:bg-royal/[0.1]"}`}
-                  >
-                    <I d={CITY} className="h-5 w-5" />
-                    <span className="whitespace-nowrap">{p.name}</span>
+      {open && vv && createPortal(
+        <div className="fixed inset-0 z-[70]" dir="rtl">
+          <button type="button" aria-label="סגירה" onClick={() => setOpen(false)} className="absolute inset-0 bg-[#0b1a3f]/45 backdrop-blur-[2px]" />
+          <div
+            role="dialog"
+            aria-label="בחירת מיקום"
+            className="absolute inset-x-3 mx-auto flex max-w-[420px] flex-col overflow-hidden rounded-2xl bg-white text-ink shadow-[0_24px_60px_-20px_rgba(11,26,63,0.7)]"
+            style={{ top: vv.top + 10, maxHeight: vv.height - 20 }}
+          >
+            {/* החיפוש בראש החלון — תמיד גלוי מעל המקלדת */}
+            <div className="shrink-0 border-b border-line p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <label className="text-[13px] font-bold text-navy" htmlFor="wx-q">בחירת מיקום · או חיפוש כל עיר</label>
+                <button type="button" onClick={() => setOpen(false)} aria-label="סגירה" className="grid h-8 w-8 place-items-center rounded-full bg-royal/[0.07] text-[18px] leading-none text-navy">×</button>
+              </div>
+              <input
+                id="wx-q"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); confirm(); } }}
+                enterKeyHint="search"
+                autoComplete="off"
+                placeholder="הקלידו שם של עיר או יישוב"
+                // 16px לפחות — אחרת אייפון מגדיל את הדף כשמקלידים
+                className="w-full rounded-xl border border-line bg-white px-3 py-2.5 text-[16px] outline-none focus:border-royal"
+              />
+              <p role="status" aria-live="polite" className="min-h-[20px] px-1 pt-1 text-[12.5px] font-semibold">
+                {searching ? (
+                  <span className="inline-flex items-center gap-1.5 text-royal"><span className="h-3 w-3 animate-spin rounded-full border-2 border-royal/30 border-t-royal" />מחפש…</span>
+                ) : searched && !results.length ? (
+                  <span className="text-down">לא נמצא יישוב בשם „{searched}“ — נסו כתיב אחר</span>
+                ) : results.length ? (
+                  <span className="text-muted">בחרו מהרשימה:</span>
+                ) : null}
+              </p>
+            </div>
+            {/* תוצאות, המיקום הנוכחי וערים קבועות — נגללים בתוך החלון */}
+            <div className="min-h-0 overflow-y-auto overscroll-contain p-3 pt-1">
+              <ul>
+                {results.map((p) => (
+                  <li key={`${p.lat},${p.lon}`}>
+                    <button type="button" onClick={() => choose(p)} className="w-full rounded-lg px-2 py-2.5 text-right text-[15px] hover:bg-royal/[0.06]">
+                      <span className="font-semibold">{p.name}</span>
+                      {p.country && <span className="text-[12px] text-muted"> · {p.country}</span>}
+                    </button>
+                  </li>
+                ))}
+                <li>
+                  <button type="button" onClick={() => setOpen(false)} aria-pressed className="w-full rounded-lg bg-royal/10 px-2 py-2.5 text-right text-[15px] text-royal">
+                    <span className="font-semibold">{w.name}</span>
+                    <span className="text-[12px] text-muted"> · המיקום הנוכחי</span>
                   </button>
                 </li>
-              );
-            })}
-          </ul>
-          <label className="mb-2 block text-[12px] font-semibold text-muted" htmlFor="wx-q">או חיפוש עיר</label>
-          <input
-            id="wx-q"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); confirm(); } }}
-            enterKeyHint="search"
-            placeholder="למשל: חיפה"
-            className="w-full rounded-xl border border-line bg-white px-3 py-2 text-[14px] outline-none focus:border-royal"
-          />
-          <ul className="mt-2 max-h-56 overflow-auto">
-            {results.map((p) => (
-              <li key={`${p.lat},${p.lon}`}>
-                <button type="button" onClick={() => choose(p)} className="w-full rounded-lg px-2 py-2 text-right text-[14px] hover:bg-royal/[0.06]">
-                  <span className="font-semibold">{p.name}</span>
-                  {p.country && <span className="text-[12px] text-muted"> · {p.country}</span>}
-                </button>
-              </li>
-            ))}
-          </ul>
+              </ul>
+              <p className="mb-1 mt-2 px-1 text-[12px] font-semibold text-muted">ערים</p>
+              <div className="grid grid-cols-2 gap-1">
+                {PRESET_CITIES.map((c) => (
+                  <button
+                    key={c.name}
+                    type="button"
+                    onClick={() => choose(c)}
+                    aria-pressed={w.name === c.name}
+                    className={`rounded-lg px-2 py-2 text-right text-[15px] ${w.name === c.name ? "bg-royal/10 font-bold text-royal" : "hover:bg-royal/[0.06]"}`}
+                  >
+                    {c.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>,
         document.body,
       )}
