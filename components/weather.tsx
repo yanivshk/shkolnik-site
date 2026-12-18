@@ -36,6 +36,7 @@ const FOG = "M4 10h16M6 14h12M8 18h8M7 6h10";
 const PRESET_CITIES: Place[] = [
   { name: "תל אביב", country: "ישראל", lat: 32.0853, lon: 34.7818 },
   { name: "לוד", country: "ישראל", lat: 31.951, lon: 34.8881 },
+  { name: "נס ציונה", country: "ישראל", lat: 31.9293, lon: 34.7987 },
   { name: "בת ים", country: "ישראל", lat: 32.0171, lon: 34.7454 },
   { name: "אשדוד", country: "ישראל", lat: 31.8014, lon: 34.6435 },
   { name: "חיפה", country: "ישראל", lat: 32.794, lon: 34.9896 },
