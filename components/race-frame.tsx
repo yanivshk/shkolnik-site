@@ -6,6 +6,7 @@ import { NewRecordForm, RecordHud, beatsRecord, useSiteRecord } from "@/componen
 import { ShooterPad } from "@/components/space-invasion";
 import { SoundIcon } from "@/components/sound-icon";
 import { RaceSound } from "@/components/race-audio";
+import { PlatformPad } from "@/components/platform-pad";
 import type { GameId } from "@/lib/game-records-core";
 
 /**
@@ -27,6 +28,10 @@ export type RaceAdapter<G> = {
   keyDown: (g: G, key: string) => boolean; keyUp: (g: G, key: string) => void;
   padLabel: string;
   lifeIcon?: ReactNode;
+  /** "platform" — ג'ויסטיק + כפתור קפיצה (שתי אצבעות) במקום משטח הגרירה */
+  controls?: "pad" | "platform";
+  stick?: (g: G, x: number, y: number) => void;
+  jump?: (g: G) => void;
 };
 
 type Phase = "intro" | "running" | "paused" | "over";
@@ -183,7 +188,16 @@ export function RaceFrame<G>({ a }: { a: RaceAdapter<G> }) {
       </div>
 
       <div className="mt-2.5 flex justify-center">
-        <ShooterPad onDown={padDown} onMove={padMove} onMoveY={a.padMoveY ? padMoveY : undefined} onUp={padUp} active={phase === "running"} label={a.padLabel} />
+        {a.controls === "platform" ? (
+          <PlatformPad
+            active={phase === "running"}
+            onTouch={() => { if (phaseRef.current === "intro" || phaseRef.current === "over") start(); else if (phaseRef.current === "paused") resume(); }}
+            onStick={(x, y) => a.stick?.(game.current, x, y)}
+            onJump={() => { if (phaseRef.current === "running") a.jump?.(game.current); }}
+          />
+        ) : (
+          <ShooterPad onDown={padDown} onMove={padMove} onMoveY={a.padMoveY ? padMoveY : undefined} onUp={padUp} active={phase === "running"} label={a.padLabel} />
+        )}
       </div>
     </div>
   );
