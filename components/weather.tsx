@@ -32,6 +32,15 @@ const PARTLY = "M8 3v1.5M3.5 8H5M4.8 4.8l1 1M11.2 4.8l-1 1M10.5 9.5a3 3 0 1 0-4.
 const RAIN = "M7 15h10a4 4 0 0 0 .6-8A6 6 0 0 0 6 6.5 4.3 4.3 0 0 0 7 15zM8 18l-1 3M12 18l-1 3M16 18l-1 3";
 const STORM = "M7 15h10a4 4 0 0 0 .6-8A6 6 0 0 0 6 6.5 4.3 4.3 0 0 0 7 15zM12 15l-2 4h3l-2 4";
 const FOG = "M4 10h16M6 14h12M8 18h8M7 6h10";
+/** ערים לבחירה מהירה — אותן ערים של הסרגל באריח "ים, רוח, גלים" */
+const QUICK: Place[] = [
+  { name: "תל אביב", country: "ישראל", lat: 32.0853, lon: 34.7818 },
+  { name: "בת ים", country: "ישראל", lat: 32.0171, lon: 34.7454 },
+  { name: "אשדוד", country: "ישראל", lat: 31.8014, lon: 34.6435 },
+  { name: "חיפה", country: "ישראל", lat: 32.794, lon: 34.9896 },
+  { name: "ירושלים", country: "ישראל", lat: 31.7683, lon: 35.2137 },
+];
+const CITY = "M3 21h18M5 21V10l4-3 4 3v11M13 21V6l3-3 3 3v15M8 13h2M8 17h2M15.5 9h1M15.5 13h1M15.5 17h1";
 const SNOW = "M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9";
 const DROP = "M12 3s6 6.4 6 10.5a6 6 0 0 1-12 0C6 9.4 12 3 12 3z";
 const UMBRELLA = "M12 3a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9zM12 12v6.5a2 2 0 0 1-4 0";
@@ -176,10 +185,28 @@ export function WeatherBar({ initial }: { initial: Weather | null }) {
           style={{ top: pos.top, right: pos.right }}
           dir="rtl"
         >
-          <label className="mb-2 block text-[12px] font-semibold text-muted" htmlFor="wx-q">בחירת מיקום</label>
+          <p className="mb-2 text-[12px] font-semibold text-muted">בחירה מהירה</p>
+          <ul className="mb-3 grid grid-cols-5 gap-1">
+            {QUICK.map((p) => {
+              const on = w.name === p.name;
+              return (
+                <li key={p.name}>
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => choose(p)}
+                    className={`flex w-full flex-col items-center gap-0.5 rounded-xl px-0.5 py-1.5 text-[11.5px] leading-tight transition-colors ${on ? "bg-gold/80 font-extrabold text-navy shadow-[inset_0_0_0_1px_rgba(255,210,63,1)]" : "bg-royal/[0.05] font-semibold text-royal hover:bg-royal/[0.1]"}`}
+                  >
+                    <I d={CITY} className="h-5 w-5" />
+                    <span className="whitespace-nowrap">{p.name}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <label className="mb-2 block text-[12px] font-semibold text-muted" htmlFor="wx-q">או חיפוש עיר</label>
           <input
             id="wx-q"
-            autoFocus
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); confirm(); } }}
