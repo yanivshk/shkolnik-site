@@ -162,6 +162,152 @@ export const ROOMS: RoomDef[][] = [
   ],
 ];
 
+/** קומה 2: "מערות הקרח" — חגורות נעות (< >) שדוחפות את החוקר, ומסלול מפתחות חדש */
+export const ICE_ROOMS: RoomDef[][] = [
+  [
+    { name: "בור הקרח", map: [
+      SOLID_ROW, SOLID_ROW,
+      "#..................#",
+      "#.b................#",
+      "#####..............#",
+      "#.....|..|..|..|...#", "#.....|..|..|..|...#", "#.....|..|..|..|...#", "#.....|..|..|..|...#", "#.....|..|..|..|...#", "#.....|..|..|..|...#",
+      "#.....|..|..|..|...#", "#.....|..|..|..|...#", "#.....|..|..|..|...#", "#.....|..|..|..|...#", "#.....|..|..|..|...#", "#.....|..|..|..|...#",
+      "#.....|..|..|..|....", "#.....|..|..|..|....", "#.....|..|..|..|....",
+      "#^^^^^^^^^^^^^^^####", SOLID_ROW,
+    ], enemies: [{ kind: "bat", a: 4, b: 15, at: 12 }] },
+    { name: "שער הקרח", map: [
+      SOLID_ROW, SOLID_ROW,
+      "#.................##", "#.................##", "#.................##",
+      "#....$........$...##",
+      "#...####....####..##",
+      "#..|............|.##", "#..|............|.##", "#..|............|.##", "#..|............|.##", "#..|............|.##",
+      "#..|............|.##", "#..|............|.##", "#..|............|.##", "#..|............|.##", "#..|............|.##",
+      "...|............|.Y.", "...|............|.Y.", "...|............|.Y.",
+      "#########H##########", "#########H##########",
+    ], enemies: [{ kind: "beetle", a: 5, b: 14, at: 19 }] },
+    { name: "מערות הקרח", map: [
+      SOLID_ROW, SOLID_ROW,
+      "#..................#", "#..................#",
+      "#...$..........$...#",
+      "#..>>>>H....H<<<<..#",
+      "#......H....H......#", "#......H....H......#", "#......H....H......#", "#......H....H......#", "#......H....H......#", "#......H....H......#",
+      "#......H....H......#", "#......H....H......#", "#......H....H......#", "#......H....H......#", "#......H....H......#",
+      ".......H....H.......", ".......H....H.......", ".......H....H.......",
+      "#########H##########", "#########H##########",
+    ], enemies: [{ kind: "bat", a: 2, b: 17, at: 10 }] },
+    { name: "חגורות הקרח", map: [
+      SOLID_ROW, SOLID_ROW,
+      "#..................#",
+      "#.......#......y...#",
+      "#........H<<<<<<<<.#",
+      "#........H.........#", "#........H.........#", "#........H.........#", "#........H.........#", "#........H.........#", "#........H.........#", "#........H.........#",
+      "#....L...H....L....#",
+      "#........H.........#", "#........H.........#", "#........H.........#", "#........H.........#",
+      ".........H.........#", ".........H.........#", ".........H.....$...#",
+      SOLID_ROW, SOLID_ROW,
+    ], enemies: [{ kind: "spider", a: 6, b: 15, at: 12 }] },
+  ],
+  [
+    { name: "מחסן הלפיד", map: [
+      SOLID_ROW, SOLID_ROW,
+      "#..................#",
+      "#..r...............#",
+      "#.####H............#",
+      "#.....H............#", "#.....H............#", "#.....H............#", "#.....H............#", "#.....H............#",
+      "#.....H............#", "#.....H............#", "#.....H............#", "#.....H............#",
+      "#.....H...L........#",
+      "#.....H............#", "#.....H............#",
+      "#.....H.............", "#.....H.............", "#.....H......T......",
+      SOLID_ROW, SOLID_ROW,
+    ], enemies: [{ kind: "spider", a: 5, b: 16, at: 3 }] },
+    { name: "המסדרון הכחול", map: [
+      "#########H##########", "#########H##########",
+      "##.......H.........#", "##.......H.........#", "##.......H.........#", "##.......H.........#", "##.......H.........#",
+      "##.......H.........#", "##.......H.........#", "##.......H.........#", "##.......H.........#", "##.......H.........#",
+      "##.......H.........#", "##.......H.........#", "##.......H.........#", "##.......H.........#", "##.......H.........#",
+      ".B.......H..........", ".B.......H..........",
+      ".B...$...H....$.....",
+      "####>>>>##<<<<#H####",
+      "###############H####",
+    ], enemies: [{ kind: "bat", a: 2, b: 17, at: 12 }, { kind: "beetle", a: 10, b: 13, at: 19 }] },
+    { name: "צומת הקרח", map: [
+      "#########H##########", "#########H##########",
+      "#........H.........#", "#........H.........#", "#........H.........#", "#........H.........#", "#........H.........#",
+      "#........H.........#", "#........H.........#", "#........H.........#", "#........H.........#", "#........H.........#",
+      "#........H.........#", "#........H.........#", "#........H.........#", "#........H.........#", "#........H.........#",
+      ".........H..........", ".........H..........",
+      "...^.....H.....^....",
+      "####H###############",
+      "####H###############",
+    ], enemies: [{ kind: "bat", a: 2, b: 17, at: 9 }] },
+    { name: "מעיין הקרח", map: [
+      SOLID_ROW, SOLID_ROW,
+      "#..................#", "#..................#", "#..................#",
+      "#..............+...#",
+      "#.............####.#",
+      "#............|.....#", "#............|.....#", "#............|.....#", "#............|.....#", "#............|.....#",
+      "#............|.....#", "#............|.....#", "#............|.....#", "#............|.....#", "#............|.....#",
+      ".............|.....#", ".............|.....#",
+      "......$......|.....#",
+      SOLID_ROW, SOLID_ROW,
+    ], enemies: [{ kind: "beetle", a: 1, b: 11, at: 19 }] },
+  ],
+  [
+    { name: "אוצר הקרח", map: [
+      SOLID_ROW, SOLID_ROW,
+      "#..................#", "#..................#", "#..................#", "#..................#", "#..................#", "#..................#",
+      "#..................#", "#..................#", "#..................#", "#..................#", "#..................#", "#..................#",
+      "#..................#", "#..................#", "#..................#",
+      "#...................", "#...................",
+      "#....G.....$........",
+      SOLID_ROW, SOLID_ROW,
+    ] },
+    { name: "מנהרת הקרח", dark: true, map: [
+      "###############H####", "###############H####",
+      "##.............H...#", "##.............H...#", "##.............H...#", "##.............H...#", "##.............H...#",
+      "##.............H...#", "##.............H...#", "##.............H...#", "##.............H...#", "##.............H...#",
+      "##.............H...#",
+      "##......L......H...#",
+      "##.............H...#", "##.............H...#", "##.............H...#",
+      ".R.............H...#", ".R.............H...#",
+      ".R...$.........H...#",
+      "####cccc############",
+      "####^^^^############",
+    ], enemies: [{ kind: "beetle", a: 9, b: 14, at: 19 }, { kind: "bat", a: 3, b: 14, at: 9 }] },
+    { name: "אולם החגורות", map: [
+      "####H###############", "####H###############",
+      "#...H..............#", "#...H..............#", "#...H..............#", "#...H..............#", "#...H..............#",
+      "#...H..............#", "#...H..............#", "#...H..............#", "#...H..............#", "#...H..............#",
+      "#...H..............#", "#...H..............#", "#...H..............#", "#...H..............#", "#...H..............#",
+      "#...H...............", "#...H...............",
+      "#...H...$.....$.....",
+      "########>>>>>>######",
+      SOLID_ROW,
+    ], enemies: [{ kind: "spider", a: 4, b: 16, at: 11 }, { kind: "bat", a: 6, b: 17, at: 8 }] },
+    { name: "שומר החרב", map: [
+      SOLID_ROW, SOLID_ROW,
+      "#..................#", "#..................#", "#..................#", "#..................#", "#..................#",
+      "#..................#", "#..................#", "#..................#",
+      "#.....S............#",
+      "#....####H.........#",
+      "#........H.........#", "#........H.........#", "#........H.........#", "#........H.........#", "#........H.........#",
+      ".........H.........#", ".........H.........#",
+      ".........H....$....#",
+      SOLID_ROW, SOLID_ROW,
+    ], enemies: [{ kind: "beetle", a: 1, b: 8, at: 19 }] },
+  ],
+];
+
+export type Floor = { name: string; theme: "stone" | "ice"; rooms: RoomDef[][]; start: { c: number; r: number; col: number; row: number } };
+export const FLOORS: Floor[] = [
+  { name: "מערת הזהב", theme: "stone", rooms: ROOMS, start: { c: 1, r: 0, col: 7, row: 20 } },
+  { name: "מערות הקרח", theme: "ice", rooms: ICE_ROOMS, start: { c: 2, r: 0, col: 11, row: 20 } },
+];
+export const floorFor = (level: number) => FLOORS[(level - 1) % FLOORS.length];
+export const floorOf = (g: Game) => floorFor(g.level);
+/** החדר בקומה הנוכחית */
+export const roomAt = (g: Game, c = g.room.c, r = g.room.r) => floorOf(g).rooms[r]?.[c];
+
 export type Enemy = { kind: EnemyKind; a: number; b: number; at: number; p: number; dir: 1 | -1; dead: boolean };
 export type Player = { x: number; y: number; vx: number; vy: number; state: "ground" | "air" | "climb" | "dead"; minY: number; face: 1 | -1; anim: number; noGrab: number; ropeX: number };
 export type Pop = { x: number; y: number; text: string; until: number };
@@ -187,34 +333,36 @@ export type Game = {
 };
 
 const ri = (c: number, r: number) => r * GRID_C + c;
+/** קיום חדר ברשת (זהה בכל הקומות) */
 export const roomDef = (c: number, r: number) => ROOMS[r]?.[c];
 
-function freshTiles(): string[][][] {
+function freshTiles(f: Floor): string[][][] {
   const out: string[][][] = [];
-  for (let r = 0; r < GRID_R; r++) for (let c = 0; c < GRID_C; c++) out[ri(c, r)] = ROOMS[r][c].map.map((row) => row.split(""));
+  for (let r = 0; r < GRID_R; r++) for (let c = 0; c < GRID_C; c++) out[ri(c, r)] = f.rooms[r][c].map.map((row) => row.split(""));
   return out;
 }
-function freshEnemies(): Enemy[][] {
+function freshEnemies(f: Floor): Enemy[][] {
   const out: Enemy[][] = [];
-  for (let r = 0; r < GRID_R; r++) for (let c = 0; c < GRID_C; c++) out[ri(c, r)] = (ROOMS[r][c].enemies ?? []).map((e) => ({ ...e, p: e.a, dir: 1 as const, dead: false }));
+  for (let r = 0; r < GRID_R; r++) for (let c = 0; c < GRID_C; c++) out[ri(c, r)] = (f.rooms[r][c].enemies ?? []).map((e) => ({ ...e, p: e.a, dir: 1 as const, dead: false }));
   return out;
 }
 
 export function newGame(level = 1, keep?: Pick<Game, "score" | "lives">): Game {
+  const f = floorFor(level), sx = f.start.col * T + T / 2, sy = f.start.row * T;
   const g: Game = {
     v: SAVE_VERSION, t: 0, level, score: keep?.score ?? 0, lives: keep?.lives ?? 4,
-    room: { ...START_ROOM }, tiles: freshTiles(), crumble: {}, enemies: freshEnemies(),
+    room: { c: f.start.c, r: f.start.r }, tiles: freshTiles(f), crumble: {}, enemies: freshEnemies(f),
     keys: [], torch: false, sword: false, visited: Array(GRID_C * GRID_R).fill(false),
-    player: { x: 7.5 * T, y: 20 * T, vx: 0, vy: 0, state: "ground", minY: 20 * T, face: 1, anim: 0, noGrab: 0, ropeX: -1 },
-    entry: { x: 7.5 * T, y: 20 * T, climb: false },
+    player: { x: sx, y: sy, vx: 0, vy: 0, state: "ground", minY: sy, face: 1, anim: 0, noGrab: 0, ropeX: -1 },
+    entry: { x: sx, y: sy, climb: false },
     input: { x: 0, y: 0, jump: false }, deadT: 0, invuln: 1.5, pops: [], over: false,
-    banner: { text: level === 1 ? "מערת הזהב" : `קומה ${level}`, until: 2.2 },
+    banner: { text: level === 1 ? f.name : `קומה ${level} · ${f.name}`, until: 2.2 },
   };
-  g.visited[ri(START_ROOM.c, START_ROOM.r)] = true;
+  g.visited[ri(f.start.c, f.start.r)] = true;
   return g;
 }
 
-export const isDark = (g: Game, c = g.room.c, r = g.room.r) => !!roomDef(c, r)?.dark || (g.level >= 2 && r === 2 && c === 2) || (g.level >= 3 && r === 1 && c === 1);
+export const isDark = (g: Game, c = g.room.c, r = g.room.r) => !!roomAt(g, c, r)?.dark || (g.level >= 2 && r === 2 && c === 2) || (g.level >= 3 && r === 1 && c === 1);
 const speedK = (g: Game) => 1 + 0.22 * (g.level - 1);
 
 /* ---------------- אריחים ---------------- */
@@ -230,7 +378,7 @@ export function tileAt(g: Game, col: number, row: number, c = g.room.c, r = g.ro
   return ch;
 }
 const at = (g: Game, x: number, y: number) => tileAt(g, Math.floor(x / T), Math.floor(y / T));
-export const isSolid = (ch: string) => ch === "#" || ch === "c" || ch === "Y" || ch === "B" || ch === "R";
+export const isSolid = (ch: string) => ch === "#" || ch === "c" || ch === "Y" || ch === "B" || ch === "R" || ch === "<" || ch === ">";
 export const isClimb = (ch: string) => ch === "H" || ch === "|";
 /** ראש סולם: אפשר לעמוד עליו (כשלא מטפסים) */
 function ladderTop(g: Game, col: number, row: number) { return tileAt(g, col, row) === "H" && tileAt(g, col, row - 1) !== "H"; }
@@ -248,6 +396,14 @@ function supportTiles(g: Game, x: number, y: number) {
   const row = Math.floor((y + 0.5) / T), out: [number, number][] = [];
   for (const px of [x - PW / 2 + 1, x + PW / 2 - 1]) { const col = Math.floor(px / T); if (!out.some(([c]) => c === col)) out.push([col, row]); }
   return out;
+}
+/** חגורה נעה מתחת לרגליים: דחיפה בפיקסלים לשנייה */
+export const CONVEYOR = 50;
+function conveyor(g: Game, x: number, y: number): number {
+  const row = Math.floor((y + 0.5) / T);
+  let push = 0;
+  for (const px of [x - PW / 2 + 1, x + PW / 2 - 1]) { const ch = tileAt(g, Math.floor(px / T), row); if (ch === ">") push = CONVEYOR; else if (ch === "<") push = -CONVEYOR; }
+  return push;
 }
 function boxHitsSolid(g: Game, x: number, y: number): boolean {
   const l = Math.floor((x - PW / 2) / T), r = Math.floor((x + PW / 2 - 0.01) / T), t = Math.floor((y - PH) / T), b = Math.floor((y - 0.01) / T);
@@ -331,7 +487,7 @@ export function step(g: Game, dt: number): Event[] {
       P.state = "air"; P.vy = -JUMP_V; P.vx = inp.x * WALK; P.minY = P.y; ev.push("jump");
     } else {
       P.vx = inp.x * WALK;
-      moveX(g, P.vx * dt);
+      moveX(g, (P.vx + conveyor(g, P.x, P.y)) * dt);
       if (P.vx) P.anim += dt * 10;
       if (!supported(g, P.x, P.y)) { P.state = "air"; P.vx = 0; P.vy = 0; P.minY = P.y; } // יורדים מקצה — נופלים ישר
     }
@@ -428,7 +584,7 @@ function enterRoom(g: Game, c: number, r: number, ev: Event[]) {
   const P = g.player;
   g.entry = { x: P.x, y: P.y, climb: P.state === "climb" };
   if (P.state === "air") { g.entry.y = P.y; }
-  g.banner = { text: roomDef(c, r)!.name, until: g.t + 1.4 };
+  g.banner = { text: roomAt(g, c, r)!.name, until: g.t + 1.4 };
   ev.push("room");
 }
 

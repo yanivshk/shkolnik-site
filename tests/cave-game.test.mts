@@ -6,18 +6,20 @@ import * as C from "../lib/cave-game.ts";
 const run = (g: C.Game, sec: number, x = 0, y = 0) => { const ev: string[] = []; for (let i = 0; i < Math.round(sec * 120); i++) { C.setInput(g, x, y); ev.push(...C.step(g, 1 / 120)); } return ev; };
 const place = (g: C.Game, c: number, r: number, col: number, row: number) => { g.room = { c, r }; g.player.x = col * C.T + C.T / 2; g.player.y = row * C.T; g.player.state = "ground"; g.player.minY = g.player.y; g.banner = null; g.invuln = 0; };
 
-test("כל החדרים 20×22, פתחים צדדיים ומעברי סולם תואמים בין שכנים", () => {
-  for (let r = 0; r < C.GRID_R; r++) for (let c = 0; c < C.GRID_C; c++) {
-    const m = C.ROOMS[r][c].map;
+test("כל החדרים בכל הקומות 20×22, פתחים צדדיים ומעברי סולם תואמים בין שכנים", () => {
+  for (const F of C.FLOORS) for (let r = 0; r < C.GRID_R; r++) for (let c = 0; c < C.GRID_C; c++) {
+    const ROOMS = F.rooms;
+    const m = ROOMS[r][c].map;
     assert.equal(m.length, C.ROWS, `${r},${c} rows`);
     m.forEach((row, i) => assert.equal(row.length, C.COLS, `${r},${c} row ${i}: "${row}"`));
-    const right = C.ROOMS[r][c + 1]?.map;
+    const right = ROOMS[r][c + 1]?.map;
     if (right) for (let row = 0; row < C.ROWS; row++) assert.equal(m[row][19] === "#", right[row][0] === "#", `${r},${c}↔${r},${c + 1} row ${row}`);
     else for (let row = 2; row < 20; row++) assert.ok("#".includes(m[row][19]), `קיר ימני ${r},${c}`);
-    const below = C.ROOMS[r + 1]?.[c]?.map;
+    const below = ROOMS[r + 1]?.[c]?.map;
     for (let col = 0; col < C.COLS; col++) {
       const down = m[21][col] === "H";
-      if (down) assert.equal(below?.[0][col], "H", `סולם למטה ${r},${c} col ${col}`);
+      if (down) assert.equal(below?.[0][col], "H", `${F.name}: סולם למטה ${r},${c} col ${col}`);
+      if (m[0][col] === "H") assert.equal(ROOMS[r - 1]?.[c]?.map[21][col], "H", `${F.name}: סולם למעלה ${r},${c} col ${col}`);
     }
   }
 });
@@ -139,5 +141,41 @@ test("פותר: המפתח הכחול, הלפיד והחרב נגישים", { ti
     g.tiles.forEach((m) => m.forEach((row) => row.forEach((ch, i) => { if (ch === "L") row[i] = "."; })));
     g.keys.push("y");
     assert.ok(solve(g, goal, 120000), `לא נמצאה דרך אל: ${name}`);
+  }
+});
+
+test("חגורה נעה דוחפת את החוקר כשהוא עומד עליה", () => {
+  const g = C.newGame(2); g.invuln = 0; g.enemies.forEach((r) => r.forEach((e) => (e.dead = true)));
+  place(g, 2, 0, 4, 5); // על החגורה ">" בחדר הפתיחה של מערות הקרח
+  const x0 = g.player.x; run(g, 0.3); assert.ok(g.player.x > x0 + 10, `נדחף ימינה ${g.player.x - x0}`);
+});
+
+test("פותר: קומה 2 (מערות הקרח) עבירה — צהוב → דלת → כחול → דלת → אדום → דלת → גביע", { timeout: 400000 }, () => {
+  let g = C.newGame(2); g.invuln = 0;
+  g.enemies.forEach((r) => r.forEach((e) => (e.dead = true)));
+  g.tiles.forEach((m) => m.forEach((row) => row.forEach((ch, i) => { if (ch === "L") row[i] = "."; })));
+  const steps: [string, (h: C.Game) => boolean][] = [
+    ["מפתח צהוב", (h) => h.keys.includes("y")],
+    ["דלת צהובה", (h) => h.tiles[1][17][18] === "."],
+    ["מפתח כחול", (h) => h.keys.includes("b")],
+    ["דלת כחולה", (h) => h.tiles[5][17][1] === "."],
+    ["מפתח אדום", (h) => h.keys.includes("r")],
+    ["דלת אדומה", (h) => h.tiles[9][17][1] === "."],
+    ["גביע", (h) => h.level === 3],
+  ];
+  for (const [name, goal] of steps) {
+    const found = solve(g, goal, 120000);
+    assert.ok(found, `קומה 2 — לא נמצאה דרך אל: ${name}`);
+    g = found!;
+  }
+});
+
+test("פותר: בקומה 2 הלפיד, החרב והלב נגישים", { timeout: 400000 }, () => {
+  for (const [name, goal] of [["לפיד", (h: C.Game) => h.torch], ["חרב", (h: C.Game) => h.sword], ["לב", (h: C.Game) => h.lives > 4]] as const) {
+    const g = C.newGame(2); g.invuln = 0;
+    g.enemies.forEach((r) => r.forEach((e) => (e.dead = true)));
+    g.tiles.forEach((m) => m.forEach((row) => row.forEach((ch, i) => { if (ch === "L") row[i] = "."; })));
+    g.keys.push("y", "b");
+    assert.ok(solve(g, goal, 150000), `קומה 2 — לא נמצאה דרך אל: ${name}`);
   }
 });
