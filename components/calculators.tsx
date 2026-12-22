@@ -32,7 +32,7 @@ export function SalaryCalc() {
         <SegBar parts={parts} total={gross} />
       </Hero>
 
-      <SliderField label="שכר ברוטו לחודש" value={gross} onChange={setGross} min={3000} max={60000} step={250} unit="₪"
+      <SliderField label="שכר ברוטו לחודש" value={gross} onChange={setGross} min={3000} max={200000} step={250} unit="₪"
         presets={[{ label: "8,000", value: 8000 }, { label: "12,000", value: 12000 }, { label: "15,000", value: 15000 }, { label: "20,000", value: 20000 }, { label: "30,000", value: 30000 }]} />
 
       <Panel className="space-y-4">
