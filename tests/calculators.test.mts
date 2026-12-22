@@ -70,7 +70,7 @@ test("אימות עצמאי: חישוב לפי הספים השנתיים (÷12) 
     if (y > 721560) t += (y - 721560) * 0.03;
     return t / 12;
   };
-  for (let g = 0; g <= 100000; g += 97) {
+  for (let g = 0; g <= 200000; g += 97) {
     const r = grossToNet({ gross: g, creditPoints: 2.25, pensionPct: 0.06, studyFundPct: 0 });
     near(r.taxBeforeCredits, taxM(g + r.pensionBenefit), 0.011);
   }
@@ -109,4 +109,17 @@ test("הפרשות מעסיק, שווי ועלות מעסיק", () => {
   // בלי פנסיה ובלי השתלמות — אין הפרשות מעסיק
   const e = grossToNet({ gross: 10000, creditPoints: 2.25, pensionPct: 0, studyFundPct: 0 });
   assert.equal(e.employerPension + e.employerSeverance + e.employerStudy, 0);
+});
+
+test("קצה הסליידר: ברוטו 200,000 עם פנסיה והשתלמות — מס יסף, תקרת ביטוח לאומי ושווי", () => {
+  const r = grossToNet({ gross: 200000, creditPoints: 2.25, pensionPct: 0.06, studyFundPct: 0.025, severancePct: 0.06 });
+  near(r.studyBenefit, 13821.6); // 7.5% × (200,000 − 15,712)
+  near(r.pensionBenefit, 18620.28); // (13,000 − 2,581.73) + (12,000 − 3,798)
+  const taxable = 200000 + 13821.6 + 18620.275;
+  const tax = 701 + 427 + 1788 + 1891 + 7556.5 + (taxable - 46690) * 0.47 + (taxable - 60130) * 0.03 - 544.5 - 237.65;
+  near(r.incomeTax, tax);
+  near(r.nationalInsurance + r.health, 7703 * 0.0427 + 44207 * 0.1217);
+  near(r.net, 200000 - tax - (7703 * 0.0427 + 44207 * 0.1217) - 12000 - 5000, 0.05);
+  near(r.marginal, 0.5);
+  near(r.employerNi, 7703 * 0.0451 + 44207 * 0.076);
 });
