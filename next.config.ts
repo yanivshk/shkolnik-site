@@ -17,8 +17,24 @@ const csp = [
   "upgrade-insecure-requests",
 ].join("; ");
 
+/**
+ * מדיניות מחמירה במצב "דיווח בלבד" — לא חוסמת דבר, רק מדווחת ל-/api/csp-report על מה שהייתה חוסמת.
+ * בודקת לפני אכיפה: חסימת מטפלי אירועים מוטמעים (onclick= וכד') ותגיות <style> מוזרקות.
+ * (upgrade-insecure-requests לא נכלל — הוא לא פעיל במצב דיווח ורק מוסיף אזהרה בקונסול.)
+ */
+const cspReportOnly = [
+  ...csp.split("; ").filter((d) => d !== "upgrade-insecure-requests"),
+  "script-src-attr 'none'",
+  "style-src-elem 'self'",
+  "style-src-attr 'unsafe-inline'",
+  "report-to csp",
+  "report-uri /api/csp-report",
+].join("; ");
+
 const securityHeaders = [
   { key: "Content-Security-Policy", value: csp },
+  { key: "Content-Security-Policy-Report-Only", value: cspReportOnly },
+  { key: "Reporting-Endpoints", value: 'csp="/api/csp-report"' },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
