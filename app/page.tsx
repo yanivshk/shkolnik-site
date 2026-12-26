@@ -70,6 +70,7 @@ export default async function Home() {
   const topQuotes = MARKETS_TOP_ORDER.map((s) => allQuotes.find((q) => q.symbol === s)).filter(Boolean) as Quote[];
   const restQuotes = allQuotes.filter((q) => !MARKETS_TOP_ORDER.includes(q.symbol));
   const isStock = (s: string) => STOCKS.some((x) => x.symbol === s);
+  const marketsUpdated = new Date().toLocaleString("he-IL", { timeZone: "Asia/Jerusalem", weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
   return (
     <>
@@ -135,6 +136,8 @@ export default async function Home() {
 
         {/* שווקים */}
         <Section id="markets" title="מניות ומדדים" tight titleSize={29}>
+          {/* זמן העדכון האחרון — נקבע בזמן שהעמוד נבנה עם הנתונים (מתחדש כל 5 דקות) */}
+          <p className="-mt-0.5 mb-3 text-[12.5px] font-medium text-muted">עודכן לאחרונה: {marketsUpdated}</p>
           {topQuotes.length ? (
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
               {topQuotes.map((q) => <QuoteTile key={q.symbol} q={q} showCurrency={isStock(q.symbol)} />)}
