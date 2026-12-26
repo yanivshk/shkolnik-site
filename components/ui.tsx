@@ -64,6 +64,16 @@ export function ChangePill({ pct }: { pct: number }) {
   );
 }
 
+/** סמל מטבע ברור בעיגול קטן ליד המחיר (₪ / $ / €) — בלי טקסט */
+function CurrencyIcon({ currency, big = false }: { currency: string; big?: boolean }) {
+  const name = ({ USD: "דולר", ILS: "שקל", EUR: "אירו" } as Record<string, string>)[currency] ?? currency;
+  return (
+    <span role="img" aria-label={name} title={name} className={`grid shrink-0 place-items-center rounded-full bg-royal/[0.09] ${big ? "h-8 w-8 text-[18px]" : "h-[22px] w-[22px] text-[13px]"} font-bold leading-none text-royal shadow-[inset_0_0_0_1px_rgba(29,74,168,.18)]`}>
+      {currencySymbol(currency)}
+    </span>
+  );
+}
+
 export function QuoteTile({ q, featured = false, showCurrency = true }: { q: Quote; featured?: boolean; showCurrency?: boolean }) {
   const { value, currency } = normalizePrice(q.price, q.currency);
   const up = q.changePct >= 0;
@@ -80,8 +90,9 @@ export function QuoteTile({ q, featured = false, showCurrency = true }: { q: Quo
         <h3 className={`truncate font-bold ${featured ? "text-lg" : "text-[15px]"}`}>{q.name}</h3>
         <span className="tabular shrink-0 text-[10px] text-faint" dir="ltr">{q.symbol}</span>
       </div>
-      <p className={`mt-2.5 font-bold leading-none ${featured ? "text-4xl" : "text-[22px]"}`}>
-        <CountUp value={value} digits={digits} prefix={showCurrency ? currencySymbol(currency) : ""} />
+      <p className={`mt-2.5 flex items-center gap-1.5 font-bold leading-none ${featured ? "text-4xl" : "text-[22px]"}`}>
+        <CountUp value={value} digits={digits} />
+        {showCurrency && currencySymbol(currency) && <CurrencyIcon currency={currency} big={featured} />}
       </p>
       <div className="mt-2"><ChangePill pct={q.changePct} /></div>
       <Sparkline data={q.series} up={up} id={q.symbol.replace(/[^a-z0-9]/gi, "")} className={`mt-3 w-full ${featured ? "h-24" : "h-10"}`} />
