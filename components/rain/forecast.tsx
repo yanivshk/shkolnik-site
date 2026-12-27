@@ -8,6 +8,8 @@ import { Card, PlacePicker, Segmented, Title } from "./ui";
  * תחזית משקעים לפי יישוב — חמישה מודלים (Open-Meteo): ECMWF, GFS, ICON, GEM, ARPEGE.
  * הבקשה נשלחת ישירות מהדפדפן (מכסת הבקשות של כל משתמש בנפרד — לא נחסמים על מכסה משותפת של שרת).
  * ECMWF מתפרסם כל 3 שעות — מחולק שווה לשעות (סכום התחזית נשמר).
+ * ברירת המחדל: ICON — מעל ישראל ברזולוציה של כ-7 ק״מ (ICON-EU), כך שערים סמוכות מקבלות ערכים משלהן;
+ * ECMWF כאן ברזולוציה של כ-25 ק״מ, ולכן ערים קרובות חולקות לעיתים אותה נקודת רשת ואותם ערכים.
  */
 
 const MODELS = [
@@ -66,6 +68,10 @@ async function fetchSeries(places: RainPlace[]): Promise<Series[]> {
   });
 }
 
+/** תחילות הבלוקים בחלוקת "6 שעות": 00, 06, 12, 18 — ובנוסף 22:00 (ערב/לילה) */
+const SLOT_STARTS = [0, 6, 12, 18, 22];
+const isSlotStart = (h: number) => SLOT_STARTS.includes(h);
+
 /** חלוקה לבלוקים של שעה / 6 שעות / יממה מהשעה הנוכחית, לטווח הימים שנבחר */
 function buckets(s: Series, model: ModelKey, agg: Agg, range: Range, fromIso: string): { start: string; v: number | null }[] {
   const start = s.time.findIndex((t) => t >= fromIso);
@@ -77,7 +83,7 @@ function buckets(s: Series, model: ModelKey, agg: Agg, range: Range, fromIso: st
   while (i < end) {
     let j = i + 1;
     if (agg === 24) { const d = s.time[i].slice(0, 10); while (j < end && s.time[j].slice(0, 10) === d) j++; }
-    else if (agg === 6) { while (j < end && Number(s.time[j].slice(11, 13)) % 6 !== 0) j++; }
+    else if (agg === 6) { while (j < end && !isSlotStart(Number(s.time[j].slice(11, 13)))) j++; }
     const part = xs.slice(i, j);
     const known = part.filter((x): x is number => x != null);
     out.push({ start: s.time[i], v: known.length === part.length ? Math.round(known.reduce((a, b) => a + b, 0) * 10) / 10 : known.length ? Math.round(known.reduce((a, b) => a + b, 0) * 10) / 10 : null });
@@ -86,10 +92,15 @@ function buckets(s: Series, model: ModelKey, agg: Agg, range: Range, fromIso: st
   return out;
 }
 
+/** סולם הצבעים לכמות משקעים בבלוק (מ״מ) — משמש גם למקרא מתחת לטבלה */
+const RAIN_SCALE: [number, string, string][] = [
+  [0.1, "#bfe3ff", "טפטוף"], [0.5, "#6ec1ff", "קל מאוד"], [1, "#2f8cf6", "קל"], [2, "#1e5bd8", "קל–בינוני"], [5, "#00b02c", "בינוני"],
+  [10, "#ffcf00", "חזק"], [20, "#ff7d01", "חזק מאוד"], [40, "#e10a12", "סוער"], [80, "#d00078", "קיצוני"],
+];
 /** צבע לכמות משקעים בבלוק (מ״מ) */
 function amountColor(mm: number | null): string {
   if (mm == null) return "transparent";
-  const s: [number, string][] = [[0.1, "#bfe3ff"], [0.5, "#6ec1ff"], [1, "#2f8cf6"], [2, "#1e5bd8"], [5, "#00b02c"], [10, "#ffcf00"], [20, "#ff7d01"], [40, "#e10a12"], [80, "#d00078"]];
+  const s: [number, string][] = RAIN_SCALE.map(([t, c]) => [t, c]);
   let c = "transparent";
   for (const [t, col] of s) if (mm >= t) c = col;
   return c;
@@ -109,7 +120,7 @@ export function ForecastTab() {
   const [custom, setCustom] = useState<{ place: RainPlace; series: Series } | null>(null);
   const [status, setStatus] = useState<"loading" | "ok" | "busy" | "error">("loading");
   const [place, setPlace] = useState<RainPlace>(DEFAULT_RAIN_PLACE);
-  const [model, setModel] = useState<ModelKey>("ecmwf_ifs025");
+  const [model, setModel] = useState<ModelKey>("icon_seamless");
   const [agg, setAgg] = useState<Agg>(6);
   const [range, setRange] = useState<Range>(3);
   const [compare, setCompare] = useState(false);
@@ -183,7 +194,7 @@ export function ForecastTab() {
       )}
 
       <p className="mb-2 mt-4 text-[11.5px] leading-relaxed text-muted">
-        מקור: Open-Meteo, חמישה מודלים: ECMWF (המרכז האירופי), GFS (ארה״ב), ICON (גרמניה), GEM (קנדה) ו-ARPEGE (צרפת). ECMWF מתפרסם ברזולוציה של 3 שעות ומחולק כאן לשעות. טווחי המודלים שונים (ARPEGE עד כ-4 ימים, ICON עד כ-7.5), ומעבר להם מוצג ריק. התחזית להמחשה בלבד.
+        מקור: Open-Meteo, חמישה מודלים: ECMWF (המרכז האירופי), GFS (ארה״ב), ICON (גרמניה), GEM (קנדה) ו-ARPEGE (צרפת). ברירת המחדל היא ICON, שמעל ישראל מחושב ברזולוציה של כ-7 ק״מ, ולכן לכל עיר ערכים משלה; ב-ECMWF (כ-25 ק״מ) ערים סמוכות חולקות לעיתים אותם ערכים. ECMWF מתפרסם ברזולוציה של 3 שעות ומחולק כאן לשעות. טווחי המודלים שונים (ARPEGE עד כ-4 ימים, ICON עד כ-7.5), ומעבר להם מוצג ריק. התחזית להמחשה בלבד.
       </p>
     </div>
   );
@@ -267,7 +278,35 @@ function Heat({ data, model, agg, range, fromIso, active, onPick }: { data: { pl
           </tbody>
         </table>
       </div>
+      <RainLegend agg={a} />
     </Card>
+  );
+}
+
+/** מקרא: מה אומר כל צבע, ומה המספר בקובייה */
+function RainLegend({ agg }: { agg: Agg }) {
+  const period = agg === 1 ? "בשעה שבראש העמודה" : agg === 24 ? "באותה יממה" : "מהשעה שבראש העמודה ועד העמודה הבאה";
+  return (
+    <div className="border-t border-line px-3 pb-3 pt-2.5">
+      <p className="mb-2 text-[12px] font-bold text-navy">מקרא · כמות גשם (מ״מ)</p>
+      <div className="grid grid-cols-3 gap-x-2 gap-y-1.5 sm:grid-cols-5">
+        {RAIN_SCALE.map(([t, c, name], i) => {
+          const next = RAIN_SCALE[i + 1]?.[0];
+          return (
+            <div key={t} className="flex items-center gap-1.5">
+              <span className="h-4 w-6 shrink-0 rounded" style={{ background: c }} />
+              <span className="min-w-0 leading-tight">
+                <span className="block text-[11.5px] font-bold text-ink">{name}</span>
+                <span dir="ltr" className="tabular block text-right text-[10.5px] text-muted">{next ? `${t}–${next}` : `מעל ${t}`}</span>
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-2 text-[11px] leading-relaxed text-muted">
+        המספר בקובייה הוא כמות הגשם הצפויה במ״מ {period}{agg === 6 ? " (העמודות: 00, 06, 12, 18 ו-22)" : ""}. קובייה ריקה: פחות מ-0.1 מ״מ. נקודה: אין נתון מהמודל לטווח הזה.
+      </p>
+    </div>
   );
 }
 

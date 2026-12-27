@@ -103,11 +103,12 @@ export const SLOTS = [
   { hh: "07", label: "בוקר", color: "#fde68a" },
   { hh: "12", label: "צהריים", color: "#ffffff" },
   { hh: "17", label: "ערב", color: "#c4b5fd" },
+  { hh: "22", label: "לילה", color: "#7dd3fc" },
 ] as const;
 const slotOf = (t: string) => SLOTS.find((x) => x.hh === hh(t));
 const C_NOW = "#4ade80"; // הסמן על "עכשיו"
 
-/** הנקודות שהסמן קופץ ביניהן בגרף השבועי: עכשיו + 07:00 / 12:00 / 17:00 בכל יום שעוד לא עבר */
+/** הנקודות שהסמן קופץ ביניהן בגרף השבועי: עכשיו + 07:00 / 12:00 / 17:00 / 22:00 בכל יום שעוד לא עבר */
 export function snapPoints(hours: SurfHour[], now: number): number[] {
   const pts = hours.map((h, i) => (i > now && slotOf(h.time) ? i : -1)).filter((i) => i >= 0);
   return [now, ...pts];
@@ -1119,7 +1120,7 @@ export function SeaDeck({ initial, days = 7 }: { initial: Surf | null; days?: nu
   const selDay = dayKey(h.time);
   const go = (i: number) => setPicked(Math.max(0, Math.min(n - 1, i)));
   const today = dayKey(s.hours[now].time);
-  // צעדים בין עכשיו / 07:00 / 12:00 / 17:00 של כל יום
+  // צעדים בין עכשיו / 07:00 / 12:00 / 17:00 / 22:00 של כל יום
   const snaps = snapPoints(s.hours, now);
   const stepTo = (dir: 1 | -1) => {
     const t = dir > 0 ? snaps.find((i) => i > sel) : [...snaps].reverse().find((i) => i < sel);
