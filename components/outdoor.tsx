@@ -227,6 +227,7 @@ const SLOTS = [
   { hh: "07", name: "בוקר" },
   { hh: "12", name: "צהריים" },
   { hh: "17", name: "ערב" },
+  { hh: "22", name: "לילה" },
 ];
 
 function Cell({ h, i, slot, coastal, isNow, selected, past, onSel }: { h: SurfHour | undefined; i: number; slot: (typeof SLOTS)[number]; coastal: boolean; isNow: boolean; selected: boolean; past: boolean; onSel: (i: number) => void }) {
@@ -352,7 +353,7 @@ export function WeekGrid({ hours, now, sel, coastal, onSel }: { hours: SurfHour[
             ))}
           </div>
 
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
             {d.slots.map(({ sl, i }) => (
               <Cell
                 key={sl.hh}
