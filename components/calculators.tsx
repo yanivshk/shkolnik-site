@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Hero, Panel, Row, Segmented, SliderField, Stepper, Toggle, nis, pct } from "@/components/calc-ui";
-import { TAX_2026, grossToNet, loan, savings } from "@/lib/calculators";
+import { DISCHARGED_FULL_MONTHS, DISCHARGED_POINTS, TAX_2026, combatReservePoints, grossToNet, loan, savings } from "@/lib/calculators";
 
 /* צבעי סדרות (נבדקו לעיוורון צבעים): נטו, מס, ב"ל ובריאות, פנסיה, השתלמות */
 const C = { net: "#1d4aa8", tax: "#e8604c", ni: "#8b5cf6", pension: "#14a38f", study: "#e0a100" };
@@ -16,8 +16,24 @@ export function SalaryCalc() {
   const [pension, setPension] = useState(true);
   const [study, setStudy] = useState(true);
   const [sev, setSev] = useState<"6" | "8.33">("6");
-  const points = (sex === "m" ? 2.25 : 2.75) + extra;
-  const r = useMemo(() => grossToNet({ gross, creditPoints: points, pensionPct: pension ? 0.06 : 0, studyFundPct: study ? 0.025 : 0, severancePct: sev === "6" ? 0.06 : 0.0833 }), [gross, points, pension, study, sev]);
+  const [discharged, setDischarged] = useState(false);
+  const [service, setService] = useState<"full" | "partial">("full");
+  const [reserve, setReserve] = useState(false);
+  const [days, setDays] = useState(60);
+  const dischargedPoints = discharged ? DISCHARGED_POINTS[service] : 0;
+  const reservePoints = reserve ? combatReservePoints(days) : 0;
+  const armyPoints = dischargedPoints + reservePoints;
+  const basePoints = (sex === "m" ? 2.25 : 2.75) + extra;
+  const points = basePoints + armyPoints;
+  // אותו חישוב פעמיים — עם ובלי הטבות השירות — כדי להציג כמה הן מוסיפות לנטו בפועל
+  const { r, armyGain } = useMemo(() => {
+    const calc = (creditPoints: number) => grossToNet({ gross, creditPoints, pensionPct: pension ? 0.06 : 0, studyFundPct: study ? 0.025 : 0, severancePct: sev === "6" ? 0.06 : 0.0833 });
+    const full = calc(points);
+    return { r: full, armyGain: full.net - calc(basePoints).net };
+  }, [gross, points, basePoints, pension, study, sev]);
+  const fullMonths = DISCHARGED_FULL_MONTHS[sex];
+  const armyValue = armyPoints * TAX_2026.creditPoint;
+  const num = (n: number) => n.toLocaleString("he-IL");
   const parts = [
     { key: "net", label: "נטו לחשבון", value: r.net, color: C.net },
     { key: "tax", label: "מס הכנסה", value: r.incomeTax, color: C.tax },
@@ -32,8 +48,8 @@ export function SalaryCalc() {
         <SegBar parts={parts} total={gross} />
       </Hero>
 
-      <SliderField label="שכר ברוטו לחודש" value={gross} onChange={setGross} min={3000} max={200000} step={250} unit="₪"
-        presets={[{ label: "8,000", value: 8000 }, { label: "12,000", value: 12000 }, { label: "15,000", value: 15000 }, { label: "20,000", value: 20000 }, { label: "30,000", value: 30000 }]} />
+      <SliderField label="שכר ברוטו לחודש" value={gross} onChange={setGross} min={3000} max={200000} step={250} unit="₪" presetsRow
+        presets={[25000, 30000, 35000, 40000, 45000].map((v) => ({ label: v.toLocaleString("en-US"), value: v }))} />
 
       <Panel className="space-y-4">
         <Segmented label="מין" value={sex} onChange={setSex} options={[{ value: "m", label: "גבר · 2.25 נק׳" }, { value: "f", label: "אישה · 2.75 נק׳" }]} />
@@ -43,11 +59,46 @@ export function SalaryCalc() {
         <Toggle label="קרן השתלמות 2.5%" hint="אם יש לך במקום העבודה" checked={study} onChange={setStudy} />
       </Panel>
 
+      <Panel className="space-y-4">
+        <div>
+          <h2 className="text-[16px] font-black text-navy">הטבות מס לחיילים</h2>
+          <p className="mt-0.5 text-[12.5px] text-muted">לא רלוונטי לך? אפשר להשאיר כבוי</p>
+        </div>
+        <Toggle label="חייל/ת משוחרר/ת" hint="גם אחרי שירות לאומי-אזרחי · ב-36 החודשים שאחרי חודש השחרור" checked={discharged} onChange={setDischarged} />
+        {discharged && (
+          <div>
+            <span className="mb-1.5 block text-[13px] font-bold text-navy">כמה חודשים שירתת בשירות סדיר (בלי קבע)?</span>
+            <Segmented label="משך השירות הסדיר" value={service} onChange={setService} options={[
+              { value: "full", label: `${fullMonths} ומעלה · 2 נק׳` },
+              { value: "partial", label: `12 עד ${fullMonths - 1} · 1 נק׳` },
+            ]} />
+            <p className="mt-1.5 text-[12px] leading-relaxed text-muted">שוחררת מטעמי בריאות לפני 12 חודשים? בחירה בנקודה אחת. ההטבה זהה ללוחמים ולתומכי לחימה.</p>
+          </div>
+        )}
+        <div className="h-px bg-line" />
+        <Toggle label="לוחם/ת במילואים" hint="לפי אישור צה״ל · שנות המס 2026–2027" checked={reserve} onChange={setReserve} />
+        {reserve && (
+          <SliderField label="ימי מילואים כלוחם/ת" value={days} onChange={(v) => setDays(Math.min(365, Math.round(v)))} min={0} max={120} step={1} unit="ימים"
+            presets={[30, 50, 70, 90, 110].map((v) => ({ label: num(v), value: v }))}
+            hint={`בשנה הקודמת: ימי 2025 לשנת המס 2026, ימי 2026 לשנת המס 2027. ${reservePoints ? `מזכה ב-${num(reservePoints)} נקודות זיכוי.` : "פחות מ-30 ימים לא מזכים בנקודות."}`} />
+        )}
+        {armyPoints > 0 && (
+          <div className="rounded-2xl bg-gold-soft/70 px-4 py-3" aria-live="polite">
+            <p className="text-[15px] font-black text-navy">ההטבות מוסיפות לך {nis(armyGain)} לנטו בחודש</p>
+            <p className="mt-0.5 text-[12.5px] leading-relaxed text-ink">
+              {num(armyPoints)} נקודות זיכוי × ₪{TAX_2026.creditPoint} = {nis(armyValue)}.
+              {armyGain < armyValue - 0.01 && " בשכר הזה מס ההכנסה נמוך מהזיכוי, ולכן רק חלק ממנו מנוצל — היתרה לא משולמת במזומן."}
+            </p>
+            <p className="mt-1 text-[12px] leading-relaxed text-muted">כדי לקבל: לסמן בטופס 101 אצל המעסיק ולצרף {[discharged && "תעודת שחרור או סיום שירות", reservePoints > 0 && "אישור צה״ל על ימי מילואים כלוחם"].filter(Boolean).join(" וגם ")}.</p>
+          </div>
+        )}
+      </Panel>
+
       <Panel>
         <h2 className="mb-1 text-[16px] font-black text-navy">פירוט התלוש</h2>
         <Row label="שכר ברוטו" value={nis(gross)} />
         {r.studyBenefit > 0 && <Row label="שווי קרן השתלמות" value={`+${nis(r.studyBenefit)}`} note={`הפקדת המעסיק על השכר שמעל ₪${TAX_2026.studyCap.toLocaleString("he-IL")} — נזקפת להכנסה לצורך מס וביטוח לאומי, לא כסף בפועל`} />}
-        {r.pensionBenefit > 0 && <Row label="שווי הפרשות לפנסיה" value={`+${nis(r.pensionBenefit)}`} note="הפרשות המעסיק מעל תקרת הפטור — נזקפות להכנסה לצורך מס, לא כסף בפועל" />}
+        {r.pensionBenefit > 0 && <Row label="שווי הפרשות לפנסיה" value={`+${nis(r.pensionBenefit)}`} note="הפרשות המעסיק מעל תקרת הפטור — נזקפות להכנסה לצורך מס וביטוח לאומי, לא כסף בפועל" />}
         <Row color={C.tax} label="מס הכנסה" value={`−${nis(r.incomeTax)}`} note={`מס לפי מדרגות ${nis(r.taxBeforeCredits)} − נקודות זיכוי ${nis(r.pointsCredit)}${r.pensionCredit ? ` − זיכוי פנסיה ${nis(r.pensionCredit)}` : ""}`} />
         <Row color={C.ni} label="ביטוח לאומי" value={`−${nis(r.nationalInsurance)}`} />
         <Row color={C.ni} label="מס בריאות" value={`−${nis(r.health)}`} />
@@ -55,7 +106,7 @@ export function SalaryCalc() {
         {study && <Row color={C.study} label="קרן השתלמות" value={`−${nis(r.studyFund)}`} note="נחסך לטובתך" />}
         <Row strong color={C.net} label="נטו" value={nis(r.net)} />
         <p className="mt-2 text-[12px] leading-relaxed text-muted">
-          מס הכנסה, ביטוח לאומי ובריאות יחד: {pct(r.effectiveTax, 1)} מהברוטו. {points.toLocaleString("he-IL")} נקודות זיכוי × ₪{TAX_2026.creditPoint}.
+          מס הכנסה, ביטוח לאומי ובריאות יחד: {pct(r.effectiveTax, 1)} מהברוטו. {points.toLocaleString("he-IL")} נקודות זיכוי × ₪{TAX_2026.creditPoint}{armyPoints > 0 ? ` (מתוכן ${num(armyPoints)} על שירות)` : ""}.
         </p>
       </Panel>
 
@@ -84,7 +135,9 @@ export function SalaryCalc() {
         "נקודת זיכוי ₪242 לחודש. ביטוח לאומי ובריאות לשכיר: 4.27% עד ₪7,703 ו-12.17% עד התקרה ₪51,910 (לפי אתר הביטוח הלאומי).",
         "זיכוי 35% על הפקדת העובד לפנסיה, עד 7% משכר של עד ₪9,700.",
         "הפרשות מעסיק: פנסיה 6.5%, פיצויים 6% (המינימום בצו ההרחבה) או 8.33%, קרן השתלמות 7.5%. ביטוח לאומי מעסיק 4.51% עד ₪7,703 ו-7.6% עד ₪51,910.",
-        "שווי: הפקדת המעסיק לקרן השתלמות על שכר מעל ₪15,712 נזקפת להכנסה (מס הכנסה וביטוח לאומי). תגמולי מעסיק לפנסיה פטורים עד 7.5% משכר של עד ₪34,423, ופיצויים עד ₪3,798 לחודש — העודף נזקף להכנסה החייבת במס.",
+        "שווי: הפקדת המעסיק לקרן השתלמות על שכר מעל ₪15,712 נזקפת להכנסה (מס הכנסה וביטוח לאומי). תגמולי מעסיק לפנסיה פטורים עד 7.5% משכר של עד ₪34,423, ופיצויים עד ₪3,798 לחודש — העודף נזקף להכנסה (מס הכנסה וביטוח לאומי).",
+        "חייל/ת משוחרר/ת או מסיימי שירות לאומי-אזרחי (סעיף 39א, לפי מדריך רשות המסים): 2 נקודות זיכוי בשירות של 23 חודשים ומעלה לגבר או 22 לאישה, ונקודה אחת בשירות קצר יותר (12 חודשים לפחות, או שחרור מטעמי בריאות), במשך 36 חודשים מהחודש שאחרי השחרור. אין תוספת מיוחדת ללוחמים.",
+        "לוחם/ת במילואים (סעיף 39ב, הוראת שעה 2026–2027): 0.5 נקודה ל-30–39 ימים בשנה הקודמת, 0.75 ל-40–49, נקודה אחת מ-50 ימים, ועוד 0.25 לכל 5 ימים נוספים, עד 4 נקודות. מצטבר לנקודות של חייל משוחרר, ומחולק שווה על פני 12 חודשים.",
         "החישוב לשכיר במשרה אחת, בלי שווי רכב, שעות נוספות או הטבות אחרות.",
         "התוצאה הערכה בלבד — התלוש בפועל עשוי להשתנות.",
       ]} />
