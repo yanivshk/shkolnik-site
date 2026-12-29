@@ -1,7 +1,7 @@
 /** בדיקות למחשבונים: ברוטו-נטו 2026, חיסכון והלוואה */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bracketTax, grossToNet, loan, marginalRate, savings } from "../lib/calculators.ts";
+import { DISCHARGED_FULL_MONTHS, DISCHARGED_POINTS, bracketTax, combatReservePoints, grossToNet, loan, marginalRate, savings } from "../lib/calculators.ts";
 
 const near = (a: number, b: number, eps = 0.02) => assert.ok(Math.abs(a - b) <= eps, `${a} ≠ ${b}`);
 
@@ -122,4 +122,44 @@ test("קצה הסליידר: ברוטו 200,000 עם פנסיה והשתלמות
   near(r.net, 200000 - tax - (7703 * 0.0427 + 44207 * 0.1217) - 12000 - 5000, 0.05);
   near(r.marginal, 0.5);
   near(r.employerNi, 7703 * 0.0451 + 44207 * 0.076);
+});
+
+test("חיילים משוחררים: ספי השכר ללא מס זהים לטבלה במדריך רשות המסים", () => {
+  assert.deepEqual(DISCHARGED_FULL_MONTHS, { m: 23, f: 22 });
+  // gov.il/he/pages/guide-to-discharged-soldier — "גובה הכנסה ברוטו ללא תשלום מס" (מעוגל שם לשקלים, לעיתים לעשרות)
+  const official: [number, keyof typeof DISCHARGED_POINTS, number][] = [[2.25, "full", 9350], [2.25, "partial", 7620], [2.75, "full", 10168], [2.75, "partial", 8485]];
+  for (const [base, service, limit] of official) {
+    const tax = (gross: number) => grossToNet({ gross, creditPoints: base + DISCHARGED_POINTS[service], pensionPct: 0, studyFundPct: 0 }).incomeTax;
+    near(tax(limit), 0, 0.15);
+    assert.ok(tax(limit + 10) > 1);
+  }
+  // 15,000 עם פנסיה: 2 נקודות = 484 ₪ נטו נוספים בחודש
+  const net = (creditPoints: number, gross: number) => grossToNet({ gross, creditPoints, pensionPct: 0.06, studyFundPct: 0 }).net;
+  near(net(4.25, 15000) - net(2.25, 15000), 484);
+  // שכר נמוך: הזיכוי מוגבל לגובה המס — אין מס שלילי
+  assert.equal(net(4.25, 5000), net(2.25, 5000));
+});
+
+test("לוחמי מילואים: הטבלה המלאה של רשות המסים לשנות המס 2026–2027", () => {
+  // gov.il/he/pages/pa181225-1
+  const table: [number, number, number][] = [[30, 39, 0.5], [40, 49, 0.75], [50, 54, 1], [55, 59, 1.25], [60, 64, 1.5], [65, 69, 1.75], [70, 74, 2], [75, 79, 2.25], [80, 84, 2.5], [85, 89, 2.75], [90, 94, 3], [95, 99, 3.25], [100, 104, 3.5], [105, 109, 3.75], [110, 365, 4]];
+  for (let d = 0; d < 30; d++) assert.equal(combatReservePoints(d), 0);
+  for (const [from, to, points] of table) for (let d = from; d <= to; d++) assert.equal(combatReservePoints(d), points, `${d} ימים`);
+  assert.equal(combatReservePoints(NaN), 0);
+});
+
+test("השוואה למחשבונים חיצוניים בשכר 25,000–45,000 (2.25 נקודות)", () => {
+  const run = (gross: number, pensionPct: number) => Math.round(grossToNet({ gross, creditPoints: 2.25, pensionPct, studyFundPct: 0 }).net);
+  // cheshbonai.co.il — ללא פנסיה
+  near(run(25000, 0), 18335, 0.5); near(run(30000, 0), 20980, 0.5); near(run(35000, 0), 23622, 0.5); near(run(40000, 0), 26263, 0.5);
+  // kamaneto.com — עם פנסיה 6% (מ-40,000 כולל ביטוח לאומי ובריאות על שווי הפנסיה שמעל התקרה)
+  near(run(25000, 0.06), 17072, 0.5); near(run(30000, 0.06), 19418, 0.5); near(run(40000, 0.06), 24092, 0.5); near(run(45000, 0.06), 26280, 0.5);
+});
+
+test("שווי פנסיה מעל התקרה חייב גם בביטוח לאומי ובריאות", () => {
+  // 45,000: תגמולי מעסיק 2,925 − 2,581.725 = 343.275 ₪ שווי
+  const r = grossToNet({ gross: 45000, creditPoints: 2.25, pensionPct: 0.06, studyFundPct: 0 });
+  near(r.pensionBenefit, 343.28);
+  near(r.nationalInsurance, 7703 * 0.0104 + (45343.275 - 7703) * 0.07);
+  near(r.health, 7703 * 0.0323 + (45343.275 - 7703) * 0.0517);
 });

@@ -11,9 +11,9 @@ export const nis = (n: number, digits = 0) => `₪${Math.round(n * 10 ** digits)
 export const pct = (n: number, digits = 1) => `${(n * 100).toLocaleString("he-IL", { minimumFractionDigits: 0, maximumFractionDigits: digits })}%`;
 
 /** סליידר + שדה מספר. בעברית: המינימום מימין, המילוי גדל משמאל לימין-לשמאל */
-export function SliderField({ label, value, onChange, min, max, step, unit, hint, presets, digits = 0 }: {
+export function SliderField({ label, value, onChange, min, max, step, unit, hint, presets, presetsRow, digits = 0 }: {
   label: string; value: number; onChange: (v: number) => void; min: number; max: number; step: number;
-  unit: "₪" | "%" | "שנים" | "חודשים" | "נק׳"; hint?: string; presets?: { label: string; value: number }[]; digits?: number;
+  unit: "₪" | "%" | "שנים" | "חודשים" | "ימים" | "נק׳"; hint?: string; presets?: { label: string; value: number }[]; presetsRow?: boolean; digits?: number; // presetsRow: כל הכפתורים בשורה אחת ברוחב שווה
 }) {
   const id = useId();
   const [text, setText] = useState(String(value));
@@ -63,10 +63,10 @@ export function SliderField({ label, value, onChange, min, max, step, unit, hint
         <span>{fmtEnd(max, unit)}</span>
       </div>
       {presets && (
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
+        <div className={`mt-2.5 flex gap-1.5 ${presetsRow ? "" : "flex-wrap"}`}>
           {presets.map((pr) => (
             <button key={pr.label} type="button" onClick={() => onChange(pr.value)}
-              className={`rounded-full px-3 py-1.5 text-[13px] font-bold transition-colors ${pr.value === value ? "bg-royal text-white shadow-[0_4px_12px_-6px_rgba(29,74,168,.9)]" : "bg-royal/[0.06] text-royal active:bg-royal/15"}`}>
+              className={`rounded-full py-1.5 text-[13px] ${presetsRow ? "tabular min-w-0 flex-1 px-0" : "px-3"} font-bold transition-colors ${pr.value === value ? "bg-royal text-white shadow-[0_4px_12px_-6px_rgba(29,74,168,.9)]" : "bg-royal/[0.06] text-royal active:bg-royal/15"}`}>
               {pr.label}
             </button>
           ))}

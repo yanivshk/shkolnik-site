@@ -11,7 +11,8 @@
  * - ביטוח לאומי מעסיק: 4.51% עד 7,703 ₪ ו-7.6% עד התקרה.
  * - הפרשות מעסיק: פנסיה (תגמולים) 6.5%, פיצויים 6% או 8.33%, קרן השתלמות 7.5%.
  *   קרן השתלמות: הפקדת מעסיק על שכר מעל 15,712 ₪ נזקפת כהכנסה (מס הכנסה וביטוח לאומי).
- *   פנסיה: תגמולי מעסיק פטורים עד 7.5% משכר של עד 34,423 ₪; פיצויים פטורים עד 3,798 ₪ לחודש — העודף נזקף להכנסה החייבת במס.
+ *   פנסיה: תגמולי מעסיק פטורים עד 7.5% משכר של עד 34,423 ₪; פיצויים פטורים עד 3,798 ₪ לחודש — העודף נזקף להכנסת עבודה
+ *   (סעיף 3(ה3) לפקודה) וחייב במס הכנסה ובביטוח לאומי ובריאות.
  */
 
 export const TAX_2026 = {
@@ -64,6 +65,27 @@ export function marginalRate(gross: number) {
   return b.rate + (gross > TAX_2026.surtaxFrom ? TAX_2026.surtaxRate : 0);
 }
 
+/* ---------------- הטבות מס לחיילים ---------------- */
+
+/**
+ * נקודות זיכוי לחייל/ת משוחרר/ת ולמסיימי שירות לאומי-אזרחי (סעיף 39א לפקודה) — ל-36 החודשים שאחרי חודש השחרור.
+ * גבר מ-23 חודשי שירות ואישה מ-22: 2 נקודות. שירות קצר יותר (12 חודשים לפחות, או שחרור מטעמי בריאות): נקודה אחת.
+ * אין תוספת ללוחמים בסעיף הזה. מקור: מדריך רשות המסים לחיילים משוחררים.
+ */
+export const DISCHARGED_FULL_MONTHS = { m: 23, f: 22 } as const;
+export const DISCHARGED_POINTS = { full: 2, partial: 1 } as const;
+
+/**
+ * נקודות זיכוי ללוחם/ת במילואים (סעיף 39ב, הוראת שעה לשנות המס 2026–2027), לפי ימי מילואים כלוחם בשנה הקודמת:
+ * 30–39 ימים: 0.5 · 40–49: 0.75 · 50 ומעלה: 1, ועוד 0.25 לכל 5 ימים מלאים נוספים, עד 4 נקודות (110 ימים).
+ */
+export function combatReservePoints(days: number) {
+  if (!(days >= 30)) return 0;
+  if (days < 40) return 0.5;
+  if (days < 50) return 0.75;
+  return Math.min(4, 1 + Math.floor((days - 50) / 5) * 0.25);
+}
+
 export type SalaryInput = {
   gross: number;
   creditPoints: number; // 2.25 גבר, 2.75 אישה, ועוד נקודות (ילדים, תואר...)
@@ -92,7 +114,7 @@ export type SalaryResult = {
   employerNi: number;
   employerCost: number;
   studyBenefit: number; // שווי קרן השתלמות (הפקדת מעסיק מעל התקרה) — נזקף להכנסה
-  pensionBenefit: number; // שווי הפרשות מעסיק לפנסיה/פיצויים מעל הפטור — נזקף להכנסה החייבת במס
+  pensionBenefit: number; // שווי הפרשות מעסיק לפנסיה/פיצויים מעל הפטור — נזקף להכנסה (מס וביטוח לאומי)
   totalSavings: number; // כל מה שנחסך לטובת העובד בחודש: פנסיה + פיצויים + השתלמות (עובד ומעסיק)
 };
 
@@ -109,7 +131,7 @@ export function grossToNet(i: SalaryInput): SalaryResult {
   const studyBenefit = hasStudy ? T.employerStudy * Math.max(0, gross - T.studyCap) : 0;
   const pensionBenefit = Math.max(0, employerPension - T.pensionExemptPct * Math.min(gross, T.pensionExemptSalaryCap)) + Math.max(0, employerSeverance - T.severanceExemptMonthly);
   const taxable = gross + studyBenefit + pensionBenefit;
-  const niBase = gross + studyBenefit;
+  const niBase = taxable; // השווי הזקוף הוא הכנסת עבודה — חייב גם בביטוח לאומי ובריאות
   const taxBeforeCredits = bracketTax(taxable);
   const pointsCredit = Math.max(0, i.creditPoints) * T.creditPoint;
   const pensionCredit = T.pensionCreditRate * Math.min(pension, T.pensionCreditPct * Math.min(gross, T.pensionCreditSalaryCap));
