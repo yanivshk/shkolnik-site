@@ -7,11 +7,11 @@
 
 export const W = 400, H = 600;
 export const PLAYER_Y = 528;
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 const FIRE_EVERY = 0.1;
 const KEY_SPEED = 280;
 
-export type EnemyKind = "drone" | "dart" | "turret" | "splitter" | "mini" | "boss" | "pod";
+export type EnemyKind = "drone" | "dart" | "turret" | "splitter" | "mini" | "boss" | "pod" | "seeker" | "mine";
 export type Enemy = {
   id: number; kind: EnemyKind; x: number; y: number; vx: number; vy: number; hp: number; max: number;
   t: number; fireT: number; a: number; b: number; wave: number; enter: number; hitT: number; dead: boolean;
@@ -21,7 +21,7 @@ export type EBullet = { x: number; y: number; vx: number; vy: number; r: number 
 export type PickKind = "P" | "S" | "L";
 export type Pickup = { x: number; y: number; kind: PickKind; t: number };
 export type Fx = { x: number; y: number; t: number; kind: "boom" | "big" | "spark" | "pick"; color: number };
-export type Event = "shot" | "boom" | "bigboom" | "hit" | "power" | "shield" | "shieldhit" | "laser" | "die" | "over" | "stage" | "boss" | "bosskill" | "life" | "chain";
+export type Event = "shot" | "boom" | "bigboom" | "hit" | "power" | "shield" | "shieldhit" | "laser" | "die" | "over" | "stage" | "boss" | "bosskill" | "life" | "chain" | "rage" | "flawless" | "lock";
 
 export type Game = {
   v: number; t: number; stage: number; score: number; lives: number; nextLife: number;
@@ -32,6 +32,8 @@ export type Game = {
   wave: number; waves: number; waveT: number; bossUp: boolean; nextId: number;
   chain: number; chainT: number; scroll: number; banner: { text: string; until: number } | null;
   seed: number;
+  /** שלב בלי אף פגיעה (כולל במגן) — בונוס בסוף השלב */ flawless: boolean;
+  /** הבוס ירד מתחת ל-40% ומשתולל */ rage: boolean;
 };
 
 /** פסאודו-אקראי דטרמיניסטי (לשמירה/טעינה ובדיקות) */
@@ -47,7 +49,7 @@ export function newGame(): Game {
     player: { x: W / 2, tilt: 0, power: 1, shield: false, laser: 0, invuln: 2, move: 0 },
     firing: false, fireT: 0, keys: { l: false, r: false },
     shots: [], ebullets: [], enemies: [], pickups: [], fx: [],
-    wave: 0, waves: 0, waveT: 1.2, bossUp: false, nextId: 1,
+    wave: 0, waves: 0, waveT: 1.2, bossUp: false, nextId: 1, flawless: true, rage: false,
     chain: 0, chainT: 0, scroll: 0, banner: { text: "שלב 1", until: 1.8 }, seed: 12345,
   };
   startStage(g, 1);
@@ -55,14 +57,14 @@ export function newGame(): Game {
 }
 
 function startStage(g: Game, s: number) {
-  g.stage = s; g.wave = 0; g.waves = 5 + Math.floor(s / 2); g.waveT = 1.4; g.bossUp = false;
+  g.stage = s; g.wave = 0; g.waves = 5 + Math.floor(s / 2); g.waveT = 1.4; g.bossUp = false; g.flawless = true; g.rage = false;
   g.banner = { text: isBossStage(s) ? `שלב ${s} · בוס` : `שלב ${s}`, until: g.t + 1.8 };
 }
 
-const speedK = (g: Game) => 1 + 0.12 * (g.stage - 1);
+const speedK = (g: Game) => 1.06 + 0.13 * (g.stage - 1);
 
 function add(g: Game, e: Partial<Enemy> & { kind: EnemyKind; x: number; y: number }): Enemy {
-  const base: Record<EnemyKind, number> = { drone: 1, dart: 1, turret: 6, splitter: 4, mini: 1, boss: 140, pod: 22 };
+  const base: Record<EnemyKind, number> = { drone: 1, dart: 1, turret: 6, splitter: 4, mini: 1, boss: 150, pod: 24, seeker: 2, mine: 3 };
   const hp = e.hp ?? Math.round(base[e.kind] * (e.kind === "boss" ? 1 + 0.5 * (g.stage / 3 - 1) : 1 + 0.08 * (g.stage - 1)));
   const en: Enemy = { id: g.nextId++, vx: 0, vy: 0, t: 0, fireT: 1 + rnd(g) * 1.5, a: 0, b: 0, wave: g.wave, enter: 0, hitT: 0, dead: false, ...e, hp, max: hp };
   g.enemies.push(en);
@@ -73,7 +75,19 @@ function add(g: Game, e: Partial<Enemy> & { kind: EnemyKind; x: number; y: numbe
 function spawnWave(g: Game) {
   const w = g.wave, k = speedK(g);
   const kinds = ["line", "v", "side", "splitter", "turret", "line", "v", "side"];
-  const pat = kinds[(w + g.stage) % kinds.length];
+  if (g.stage >= 2) kinds.push("seekers", "seekers");
+  if (g.stage >= 3) kinds.push("mines");
+  const pat = kinds[(w * 3 + g.stage) % kinds.length];
+  // משלב 4: לפעמים זוג "ציידים" מצטרף לגל — אין רגע שקט
+  if (g.stage >= 4 && pat !== "seekers" && rnd(g) < 0.35) for (const sx of [0.25, 0.75]) add(g, { kind: "seeker", x: W * sx, y: -40, vy: 120, b: 110 + rnd(g) * 60 });
+  if (pat === "seekers") {
+    for (let i = 0; i < 3; i++) add(g, { kind: "seeker", x: 80 + i * 120, y: -40 - i * 70, vy: 120, b: 90 + rnd(g) * 80 });
+    return;
+  }
+  if (pat === "mines") {
+    for (let i = 0; i < 4; i++) add(g, { kind: "mine", x: 60 + i * 93 + (rnd(g) - 0.5) * 30, y: -30 - i * 50, vy: 42 * k, a: rnd(g) * 6 });
+    return;
+  }
   if (pat === "line") {
     for (let i = 0; i < 6; i++) add(g, { kind: "drone", x: 70 + i * 52, y: -30 - i * 26, vy: 70 * k, a: rnd(g) * 6, b: 30 + rnd(g) * 20 });
   } else if (pat === "v") {
@@ -163,7 +177,9 @@ export function step(g: Game, dt: number): Event[] {
       if (g.waveT <= 0 || (alive === 0 && g.waveT < 5)) { spawnWave(g); g.wave++; g.waveT = Math.max(4.5, 8 - g.stage * 0.3); }
     } else if (isBossStage(g.stage) && !g.bossUp && alive === 0) { spawnBoss(g); ev.push("boss"); }
     else if (alive === 0 && (!isBossStage(g.stage) || g.bossUp)) {
-      g.state = "clear"; g.stateT = 2.2; g.banner = { text: `שלב ${g.stage} הושלם`, until: g.t + 2 }; g.ebullets = [];
+      g.state = "clear"; g.stateT = 2.2; g.ebullets = [];
+      if (g.flawless) { const bonus = 1000 * g.stage; g.score += bonus; g.banner = { text: `ללא פגע! +${bonus.toLocaleString("he-IL")}`, until: g.t + 2 }; ev.push("flawless"); }
+      else g.banner = { text: `שלב ${g.stage} הושלם`, until: g.t + 2 };
     }
   }
 
@@ -181,15 +197,24 @@ export function step(g: Game, dt: number): Event[] {
       if (e.y < e.b && e.t < 9) e.y += e.vy * dt; else if (e.t > 9) e.y += 80 * dt;
     } else if (e.kind === "splitter" || e.kind === "mini") {
       e.y += e.vy * dt; e.x += Math.sin(e.t * 2.4 + e.a) * 60 * dt + e.vx * dt;
+    } else if (e.kind === "seeker") {
+      // ננעל על השחקן: מרחף, עוקב אחרי ה-x, מסמן קו — ואז צולל ישר למטה
+      if (!e.a) {
+        if (e.y < e.b) e.y += e.vy * dt;
+        e.x += Math.max(-150, Math.min(150, (p.x - e.x) * 2.2)) * dt;
+        if (e.t > Math.max(1.1, 1.9 - g.stage * 0.06) && e.y >= e.b - 1) { e.a = 1; e.vy = 360 * k; ev.push("lock"); }
+      } else e.y += e.vy * dt;
+    } else if (e.kind === "mine") {
+      e.y += e.vy * dt; e.x += Math.sin(e.t * 1.3 + e.a) * 28 * dt;
     } else if (e.kind === "boss") {
-      if (e.y < 130) e.y += e.vy * dt; else e.x = W / 2 + Math.sin(e.t * 0.6) * 90;
+      if (e.y < 130) e.y += e.vy * dt; else e.x = W / 2 + Math.sin(e.t * (g.rage ? 1.1 : 0.6)) * (g.rage ? 120 : 90);
     } else if (e.kind === "pod") {
       const boss = g.enemies.find((b) => b.id === e.b && !b.dead);
       if (!boss) { e.dead = true; continue; }
       e.x = boss.x + e.a + Math.sin(e.t * 2) * 6; e.y = boss.y + 24 + Math.cos(e.t * 2) * 6;
     }
     // ירי אויבים
-    if ((e.kind === "turret" || e.kind === "boss" || e.kind === "pod" || (e.kind === "drone" && g.stage >= 2)) && e.y > 20 && g.state === "play") {
+    if ((e.kind === "turret" || e.kind === "boss" || e.kind === "pod" || e.kind === "drone") && e.y > 20 && g.state === "play") {
       e.fireT -= dt;
       if (e.fireT <= 0) enemyFire(g, e);
     }
@@ -205,6 +230,10 @@ export function step(g: Game, dt: number): Event[] {
       damage(g, e, s.dmg, ev); s.dmg = 0;
     }
   }
+
+  // הבוס משתולל מתחת ל-40%
+  const boss = g.enemies.find((e) => e.kind === "boss" && !e.dead);
+  if (boss && !g.rage && boss.hp < boss.max * 0.4) { g.rage = true; boss.fireT = 0.6; g.banner = { text: "הליבה משתוללת!", until: g.t + 1.6 }; ev.push("rage"); }
 
   // כדורי אויב
   for (const b of g.ebullets) { b.x += b.vx * dt; b.y += b.vy * dt; }
@@ -229,6 +258,7 @@ export function step(g: Game, dt: number): Event[] {
     const hitB = g.ebullets.find((b) => Math.hypot(b.x - p.x, b.y - PLAYER_Y) < b.r + 5);
     const hitE = g.enemies.find((e) => !e.dead && e.kind !== "boss" && Math.abs(e.x - p.x) < radius(e) * 0.7 + 8 && Math.abs(e.y - PLAYER_Y) < radius(e) * 0.7 + 10);
     if (hitB || hitE) {
+      g.flawless = false;
       if (hitB) g.ebullets = g.ebullets.filter((b) => b !== hitB);
       if (hitE && hitE.kind !== "pod") kill(g, hitE, ev, false);
       if (p.shield) { p.shield = false; p.invuln = 1.5; ev.push("shieldhit"); }
@@ -243,19 +273,20 @@ export function step(g: Game, dt: number): Event[] {
   return ev;
 }
 
-export const radius = (e: Enemy) => ({ drone: 13, dart: 12, turret: 17, splitter: 16, mini: 9, boss: 46, pod: 16 })[e.kind];
+export const radius = (e: Enemy) => ({ drone: 13, dart: 12, turret: 17, splitter: 16, mini: 9, boss: 46, pod: 16, seeker: 12, mine: 14 })[e.kind];
 
 function enemyFire(g: Game, e: Enemy) {
-  const p = g.player, k = speedK(g), sp = 150 * Math.min(1.8, k);
+  const p = g.player, k = speedK(g), sp = 165 * Math.min(1.9, k);
   const aim = (spread = 0, speed = sp) => { const a = Math.atan2(PLAYER_Y - e.y, p.x - e.x) + spread; g.ebullets.push({ x: e.x, y: e.y + 10, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 5 }); };
-  if (e.kind === "drone") { if (rnd(g) < 0.35) aim(); e.fireT = 2.6 + rnd(g) * 2; }
-  else if (e.kind === "turret") { aim(-0.14); aim(0); aim(0.14); e.fireT = Math.max(1.1, 2.2 - g.stage * 0.08); }
+  if (e.kind === "drone") { if (rnd(g) < (g.stage < 2 ? 0.22 : 0.4)) aim(); e.fireT = 2.4 + rnd(g) * 2; }
+  else if (e.kind === "turret") { aim(-0.14); aim(0); aim(0.14); e.fireT = Math.max(1, 2.1 - g.stage * 0.09); }
   else if (e.kind === "pod") { aim(0, sp * 1.1); e.fireT = 1.3; }
   else if (e.kind === "boss") {
-    const phase = Math.floor(e.t / 5) % 3;
-    if (phase === 0) { const n = 12; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + e.t; g.ebullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * sp * 0.8, vy: Math.sin(a) * sp * 0.8, r: 6 }); } e.fireT = 1.4; }
+    const phase = Math.floor(e.t / (g.rage ? 3.5 : 5)) % 3;
+    if (phase === 0) { const n = g.rage ? 16 : 12; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + e.t; g.ebullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * sp * 0.8, vy: Math.sin(a) * sp * 0.8, r: 6 }); } e.fireT = 1.4; }
     else if (phase === 1) { aim(-0.2); aim(-0.07); aim(0.07); aim(0.2); e.fireT = 0.9; }
     else { for (let i = 0; i < 3; i++) { const a = e.t * 3 + (i * Math.PI * 2) / 3; g.ebullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * sp * 0.9, vy: Math.abs(Math.sin(a)) * sp * 0.9 + 40, r: 5 }); } e.fireT = 0.16; }
+    if (g.rage) e.fireT *= 0.72;
   }
 }
 
@@ -267,19 +298,20 @@ function damage(g: Game, e: Enemy, d: number, ev: Event[]) {
 function kill(g: Game, e: Enemy, ev: Event[], byPlayer: boolean) {
   if (e.dead) return;
   e.dead = true;
-  const base: Record<EnemyKind, number> = { drone: 50, dart: 75, turret: 200, splitter: 150, mini: 40, boss: 5000, pod: 750 };
+  const base: Record<EnemyKind, number> = { drone: 50, dart: 75, turret: 200, splitter: 150, mini: 40, boss: 5000, pod: 750, seeker: 120, mine: 100 };
   if (byPlayer) {
-    g.chain++; g.chainT = 1.6;
+    g.chain++; g.chainT = 1.4;
     g.score += base[e.kind] * multiplier(g);
     if (g.chain % 5 === 0) ev.push("chain");
   }
   const big = e.kind === "boss";
   g.fx.push({ x: e.x, y: e.y, t: g.t, kind: big ? "big" : "boom", color: e.kind === "turret" || e.kind === "pod" ? 2 : e.kind === "splitter" ? 1 : 0 });
   ev.push(big ? "bigboom" : "boom");
+  if (e.kind === "mine") { const sp = 115 * Math.min(1.6, speedK(g)); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + e.t; g.ebullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 5 }); } }
   if (e.kind === "splitter") for (const s of [-1, 1]) add(g, { kind: "mini", x: e.x + s * 10, y: e.y, vx: s * 60, vy: 90 * speedK(g), a: s });
   if (big) { ev.push("bosskill"); g.ebullets = []; for (const q of g.enemies) if (!q.dead && q.kind === "pod") q.dead = true; g.pickups.push({ x: e.x, y: e.y, kind: "P", t: 0 }); }
   // שדרוג: צריחים ומתפצלים מפילים יותר
-  const chance = e.kind === "turret" || e.kind === "splitter" || e.kind === "pod" ? 0.35 : 0.05;
+  const chance = e.kind === "turret" || e.kind === "splitter" || e.kind === "pod" ? 0.35 : e.kind === "mine" || e.kind === "seeker" ? 0.12 : 0.05;
   if (byPlayer && !big && rnd(g) < chance) {
     const r = rnd(g), kind: PickKind = r < 0.55 ? "P" : r < 0.8 ? "S" : "L";
     g.pickups.push({ x: e.x, y: e.y, kind, t: 0 });

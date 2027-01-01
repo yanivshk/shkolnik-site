@@ -88,12 +88,30 @@ function drawEnemy(x: CanvasRenderingContext2D, e: Enemy, g: Game, t: number) {
     x.fillStyle = "rgba(40,30,5,.9)"; x.beginPath(); x.arc(0, 0, 14, 0, Math.PI * 2); x.fill();
     x.beginPath(); x.arc(0, 0, 14, 0, Math.PI * 2); neonStroke(x, COL.gold, flash ? "#fff" : "#fef3c7", 1.8);
     x.beginPath(); x.arc(0, 0, 7, t * 4, t * 4 + Math.PI); neonStroke(x, COL.gold, "#fde68a", 1.4);
+  } else if (e.kind === "seeker") {
+    // צייד: עין אדומה; בזמן נעילה — קו סימון אל השחקן, ואז צלילה
+    const red = "rgba(248,113,113,1)";
+    if (!e.a) { x.save(); x.globalAlpha = Math.min(1, 0.3 + e.t / 1.2) * (0.6 + Math.sin(t * 20) * 0.3); x.strokeStyle = "rgba(252,165,165,1)"; x.setLineDash([5, 6]); x.lineWidth = 1.8; x.beginPath(); x.moveTo(0, 14); x.lineTo(0, PLAYER_Y - e.y); x.stroke(); x.restore(); }
+    else { x.globalCompositeOperation = "lighter"; const tr = x.createLinearGradient(0, -50, 0, 0); tr.addColorStop(0, "rgba(248,113,113,0)"); tr.addColorStop(1, "rgba(248,113,113,.7)"); x.fillStyle = tr; x.fillRect(-5, -50, 10, 50); x.globalCompositeOperation = "source-over"; }
+    glow(x, 0, 0, 24, red, 0.7);
+    x.beginPath(); x.moveTo(0, 15); x.lineTo(12, -4); x.lineTo(6, -12); x.lineTo(-6, -12); x.lineTo(-12, -4); x.closePath();
+    x.fillStyle = "rgba(60,8,12,.88)"; x.fill(); neonStroke(x, red, flash ? "#fff" : "#fecaca", 1.6);
+    x.fillStyle = flash ? "#fff" : "#fee2e2"; x.beginPath(); x.arc(0, 0, 3 + (e.a ? 1.5 : Math.sin(t * 14)), 0, Math.PI * 2); x.fill();
+  } else if (e.kind === "mine") {
+    // מוקש: מסתובב ומהבהב — פיצוץ מפזר 8 כדורים
+    const blink = Math.sin(t * 9 + e.id) > 0.3;
+    glow(x, 0, 0, 26, COL.orange, blink ? 0.8 : 0.35);
+    x.rotate(t * 1.6 + e.id);
+    x.beginPath();
+    for (let i = 0; i < 16; i++) { const r = i % 2 ? 9 : 15, a = (i / 16) * Math.PI * 2; x[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r); }
+    x.closePath(); x.fillStyle = "rgba(55,20,4,.9)"; x.fill(); neonStroke(x, COL.orange, flash ? "#fff" : "#fed7aa", 1.4);
+    x.fillStyle = blink ? "#fff7ed" : "#fb923c"; x.beginPath(); x.arc(0, 0, 4, 0, Math.PI * 2); x.fill();
   } else if (e.kind === "boss") {
     const shielded = g.enemies.some((q) => q.kind === "pod" && !q.dead);
-    glow(x, 0, 0, 110, COL.pink, 0.35);
-    // שריון מסתובב
+    glow(x, 0, 0, 110, g.rage ? "rgba(248,113,113,1)" : COL.pink, g.rage ? 0.5 + Math.sin(t * 10) * 0.15 : 0.35);
+    // שריון מסתובב (מהר יותר כשהוא משתולל)
     for (let i = 0; i < 8; i++) {
-      const a = t * 0.8 + (i / 8) * Math.PI * 2;
+      const a = t * (g.rage ? 2.2 : 0.8) + (i / 8) * Math.PI * 2;
       x.save(); x.rotate(a); x.beginPath(); x.moveTo(36, -9); x.lineTo(52, -6); x.lineTo(52, 6); x.lineTo(36, 9); x.closePath();
       x.fillStyle = "rgba(10,30,60,.9)"; x.fill(); neonStroke(x, COL.cyan, "#cffafe", 1.4); x.restore();
     }
@@ -198,13 +216,13 @@ const lifeIcon = <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden><path 
 
 const adapter: RaceAdapter<Game> = {
   id: "neon-storm", title: "סערת ניאון", W, H,
-  intro: "גלים של אויבים מעל עיר ניאון. גררו ימינה ושמאלה כדי לזוז — כל עוד האצבע על המסך החללית יורה. אספו P לנשק חזק יותר, S למגן ו-L ללייזר, שרשרו פגיעות למכפיל, ובכל שלב שלישי — ליבת אויב. במקלדת: חיצים ורווח.",
+  intro: "גלים של אויבים מעל עיר ניאון. גררו ימינה ושמאלה כדי לזוז — כל עוד האצבע על המסך החללית יורה. אספו P לנשק חזק יותר, S למגן ו-L ללייזר, שרשרו פגיעות למכפיל, ציידים אדומים ננעלים עליכם וצוללים — זוזו מהקו, ומוקשים מתפוצצים לכל הכיוונים. בכל שלב שלישי — ליבת אויב, ושלב בלי אף פגיעה מזכה בבונוס. במקלדת: חיצים ורווח.",
   newGame, step: (g, dt) => step(g, dt), render, serialize, deserialize,
   isOver: (g) => g.state === "over",
   hud: (g) => ({ score: g.score, level: String(g.stage), levelLabel: "שלב", lives: g.lives }),
   sound: (s, e) => {
     if (e === "shot") s.pew(); else if (e === "laser") s.pew(0.6); else if (e === "boom") s.boom(); else if (e === "bigboom" || e === "die") s.boom(true);
-    else if (e === "power") s.power(); else if (e === "shield") s.heart(); else if (e === "shieldhit") s.shieldHit(); else if (e === "boss") s.warn();
+    else if (e === "power") s.power(); else if (e === "shield") s.heart(); else if (e === "shieldhit") s.shieldHit(); else if (e === "boss" || e === "rage") s.warn(); else if (e === "lock") s.near(2); else if (e === "flawless") { s.stage(); s.chain(12); }
     else if (e === "stage" || e === "bosskill") s.stage(); else if (e === "over") s.over(); else if (e === "chain") s.chain(5); else if (e === "life") s.heart();
   },
   engine: () => ({ k: 0, on: false }),

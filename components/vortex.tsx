@@ -2,7 +2,7 @@
 
 import { RaceFrame, type RaceAdapter } from "@/components/race-frame";
 import { burst, glow, hash, neonStroke } from "@/components/glow";
-import { CX, CY, H, R, SEGMENTS, W, deserialize, movePlayerBy, multiplier, newGame, proj, serialize, setFiring, step, toXY, type Enemy, type Game } from "@/lib/vortex-game";
+import { CX, CY, H, R, SEGMENTS, W, deserialize, movePlayerBy, multiplier, newGame, phased, proj, serialize, setFiring, step, toXY, type Enemy, type Game } from "@/lib/vortex-game";
 
 /**
  * "מערבולת" — מסך המשחק: מנהרה הולוגרפית שמסתובבת לעומק אל ליבה זוהרת. האויבים מוקרנים בפרספקטיבה,
@@ -84,6 +84,21 @@ function enemyShape(x: CanvasRenderingContext2D, e: Enemy, t: number, s: number)
     x.rotate(t * 2); x.beginPath(); x.moveTo(0, -14 * s); x.lineTo(10 * s, 0); x.lineTo(0, 14 * s); x.lineTo(-10 * s, 0); x.closePath();
     x.fillStyle = "rgba(25,45,5,.8)"; x.fill(); neonStroke(x, C.lime, core ?? "#ecfccb", 1.4 * s);
     x.beginPath(); x.moveTo(0, -8 * s); x.lineTo(0, 8 * s); neonStroke(x, C.lime, "#d9f99d", 1 * s);
+  } else if (e.kind === "orbiter") {
+    // מקיף: טבעת כפולה עם שלוש "שיניים" — יורה צרורות
+    glow(x, 0, 0, 24 * s, C.violet, 0.65);
+    x.rotate(t * 5); x.beginPath(); x.arc(0, 0, 11 * s, 0, TAU); x.fillStyle = "rgba(20,14,60,.85)"; x.fill(); neonStroke(x, C.violet, core ?? "#e0e7ff", 1.4 * s);
+    for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU; x.beginPath(); x.moveTo(Math.cos(a) * 11 * s, Math.sin(a) * 11 * s); x.lineTo(Math.cos(a) * 17 * s, Math.sin(a) * 17 * s); neonStroke(x, C.violet, "#c7d2fe", 1.3 * s); }
+    x.fillStyle = core ?? "#a5b4fc"; x.beginPath(); x.arc(0, 0, 4 * s, 0, TAU); x.fill();
+  } else if (e.kind === "phantom") {
+    // רוח: גלויה/שקופה לסירוגין — בשלב השקוף היריות עוברות דרכה
+    const ph = phased(e);
+    x.globalAlpha = ph ? 0.22 + Math.sin(t * 30) * 0.06 : 1;
+    glow(x, 0, 0, 26 * s, "rgba(94,234,212,1)", ph ? 0.3 : 0.7);
+    x.beginPath(); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + t; x[i ? "lineTo" : "moveTo"](Math.cos(a) * 13 * s, Math.sin(a) * 13 * s); } x.closePath();
+    x.fillStyle = "rgba(4,40,40,.85)"; x.fill(); neonStroke(x, "rgba(94,234,212,1)", core ?? "#ccfbf1", 1.5 * s);
+    x.fillStyle = "#ccfbf1"; x.fillRect(-4 * s, -2 * s, 2.5 * s, 2.5 * s); x.fillRect(1.5 * s, -2 * s, 2.5 * s, 2.5 * s);
+    x.globalAlpha = 1;
   } else if (e.kind === "crawler") {
     glow(x, 0, 0, 22 * s, C.pink, 0.75);
     x.rotate(-t * 6); x.beginPath();
@@ -92,21 +107,21 @@ function enemyShape(x: CanvasRenderingContext2D, e: Enemy, t: number, s: number)
   }
 }
 
-function drawBoss(x: CanvasRenderingContext2D, e: Enemy, t: number) {
+function drawBoss(x: CanvasRenderingContext2D, e: Enemy, t: number, rage: boolean) {
   const r = proj(e.z) + 18; // חזותית גדולה יותר מהעומק האמיתי — הפגיעה נקבעת לפי זווית
-  glow(x, CX, CY, r * 2.4, C.pink, 0.45);
+  glow(x, CX, CY, r * 2.4, rage ? "rgba(248,113,113,1)" : C.pink, rage ? 0.6 + Math.sin(t * 10) * 0.15 : 0.45);
   // מגן: קטעים זוגיים סגורים, אי-זוגיים פתוחים
   for (let sgm = 0; sgm < SEGMENTS; sgm++) {
     const a0 = e.a + (sgm / SEGMENTS) * TAU, a1 = a0 + TAU / SEGMENTS;
     if (sgm % 2 === 0) {
       x.beginPath(); ring(x, r + 10, a0 + 0.04, a1 - 0.04); ring(x, r + 2, a1 - 0.04, a0 + 0.04, true); x.closePath();
-      x.fillStyle = "rgba(10,30,70,.85)"; x.fill(); neonStroke(x, C.cyan, "rgba(207,250,254,1)", 1.4);
+      x.fillStyle = rage ? "rgba(70,12,16,.85)" : "rgba(10,30,70,.85)"; x.fill(); neonStroke(x, rage ? "rgba(248,113,113,1)" : C.cyan, rage ? "rgba(254,202,202,1)" : "rgba(207,250,254,1)", 1.4);
     } else {
       x.beginPath(); ring(x, r + 6, a0 + 0.1, a1 - 0.1); x.globalAlpha = 0.35 + Math.sin(t * 8) * 0.2; neonStroke(x, C.pink, "rgba(251,207,232,1)", 0.8); x.globalAlpha = 1;
     }
   }
   x.beginPath(); ring(x, r - 4); x.fillStyle = "rgba(30,8,35,.9)"; x.fill();
-  neonStroke(x, C.pink, e.hitT > 0 ? "#fff" : "rgba(251,207,232,1)", 2);
+  neonStroke(x, rage ? "rgba(248,113,113,1)" : C.pink, e.hitT > 0 ? "#fff" : rage ? "rgba(254,202,202,1)" : "rgba(251,207,232,1)", 2);
   glow(x, CX, CY, r * 0.9, C.pink, 0.7 + Math.sin(t * 6) * 0.3);
   // חיים: קשת פנימית
   x.beginPath(); ring(x, r - 10, -Math.PI / 2, -Math.PI / 2 + TAU * Math.max(0, e.hp / e.max)); neonStroke(x, C.gold, "rgba(254,243,199,1)", 2);
@@ -142,7 +157,7 @@ function render(x: CanvasRenderingContext2D, g: Game, t: number) {
   // מהרחוק לקרוב
   const ens = g.enemies.filter((e) => !e.dead).sort((a, b) => a.z - b.z);
   for (const e of ens) {
-    if (e.kind === "boss") { drawBoss(x, e, t); continue; }
+    if (e.kind === "boss") { drawBoss(x, e, t, g.rage); continue; }
     const p = XY(e.a, e.z);
     x.save(); x.translate(p.x, p.y); x.rotate(e.a); enemyShape(x, e, t, p.s * 1.25); x.restore();
   }
@@ -194,14 +209,14 @@ const lifeIcon = <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden><path 
 
 const adapter: RaceAdapter<Game> = {
   id: "vortex", title: "מערבולת", W, H,
-  intro: "החללית רוכבת על שפת מנהרה הולוגרפית ויורה פנימה, אל הליבה. גררו ימינה ושמאלה כדי להסתובב סביב המנהרה — כל עוד האצבע על המסך החללית יורה. אויב שמגיע לשפה זוחל אליכם, אז חסלו אותו לפני כן. D — ירי כפול, R — ירי מהיר, S — מגן. בכל שלב רביעי — ליבה במגן מסתובב: ירו דרך הפתחים. במקלדת: חיצים ורווח.",
+  intro: "החללית רוכבת על שפת מנהרה הולוגרפית ויורה פנימה, אל הליבה. גררו ימינה ושמאלה כדי להסתובב סביב המנהרה — כל עוד האצבע על המסך החללית יורה. אויב שמגיע לשפה זוחל אליכם, אז חסלו אותו לפני כן. D — ירי כפול, R — ירי מהיר, S — מגן. מקיפים סגולים יורים צרורות, ורוחות טורקיז נעלמות — פוגעים בהן רק כשהן גלויות. בכל שלב רביעי — ליבה במגן מסתובב: ירו דרך הפתחים. שלב בלי אף פגיעה מזכה בבונוס. במקלדת: חיצים ורווח.",
   newGame, step: (g, dt) => step(g, dt), render, serialize, deserialize,
   isOver: (g) => g.state === "over",
   hud: (g) => ({ score: g.score, level: String(g.stage), levelLabel: "שלב", lives: g.lives }),
   sound: (s, e) => {
     if (e === "shot") s.pew(1.25); else if (e === "boom") s.boom(); else if (e === "bigboom" || e === "die") s.boom(true);
     else if (e === "power") s.power(); else if (e === "shield" || e === "life") s.heart(); else if (e === "shieldhit" || e === "block") s.shieldHit();
-    else if (e === "boss") s.warn(); else if (e === "stage" || e === "bosskill") s.stage(); else if (e === "over") s.over(); else if (e === "chain") s.chain(5);
+    else if (e === "boss" || e === "rage") s.warn(); else if (e === "flawless") { s.stage(); s.chain(12); } else if (e === "stage" || e === "bosskill") s.stage(); else if (e === "over") s.over(); else if (e === "chain") s.chain(5);
   },
   engine: () => ({ k: 0, on: false }),
   padDown: (g) => setFiring(g, true),
