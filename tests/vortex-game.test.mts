@@ -55,3 +55,25 @@ test("בוט שמשחק מתקדם לפחות לשלב 3", () => {
 });
 
 test("שמירה וטעינה", () => { const g = V.newGame(); run(g, 3); const h = V.deserialize(V.serialize(g))!; assert.equal(h.enemies.length, g.enemies.length); assert.equal(V.deserialize(null), null); });
+
+test("רוח בשלב שקוף — היריות עוברות דרכה; כשהיא גלויה — נפגעת", () => {
+  const g = V.newGame(); g.spawnT = 99; g.toSpawn = 1;
+  const e = E({ kind: "phantom", a: g.player.a, z: 0.6, hp: 1 });
+  e.t = (Math.PI / 2 - e.id) / 2.6; // sin = 1 → שקופה
+  g.enemies = [e]; assert.ok(V.phased(e));
+  g.shots = [{ a: g.player.a, z: 0.61, dmg: 1 }]; V.step(g, 1 / 120); assert.ok(!e.dead);
+  e.t = (-Math.PI / 2 - e.id) / 2.6; assert.ok(!V.phased(e));
+  g.shots = [{ a: g.player.a, z: 0.61, dmg: 1 }]; V.step(g, 1 / 120); assert.ok(e.dead);
+});
+
+test("מקיף יורה צרור של 3 כדורים לעבר החללית", () => {
+  const g = V.newGame(); g.spawnT = 99; g.toSpawn = 1; g.enemies = [E({ kind: "orbiter", a: 0, z: 0.55, va: 1.7, fireT: 0.01 })];
+  run(g, 0.05); assert.equal(g.ebullets.length, 3);
+});
+
+test("שלב בלי פגיעה מזכה בבונוס; השומר משתולל מתחת ל-40%", () => {
+  const g = V.newGame(); g.toSpawn = 0; g.enemies = []; const s0 = g.score;
+  const ev = run(g, 0.05); assert.ok(ev.includes("flawless")); assert.equal(g.score - s0, 1000);
+  const h = V.newGame(); h.stage = 4; h.toSpawn = 0; h.bossUp = true; h.enemies = [E({ kind: "boss", a: 0, z: 0.22, hp: 20, max: 60, fireT: 99 })];
+  const ev2 = run(h, 0.05); assert.ok(ev2.includes("rage")); assert.ok(h.rage);
+});

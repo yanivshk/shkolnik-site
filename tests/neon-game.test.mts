@@ -62,3 +62,31 @@ test("שמירה וטעינה", () => {
   const g = N.newGame(); run(g, 2); const h = N.deserialize(N.serialize(g))!;
   assert.equal(h.stage, g.stage); assert.equal(h.enemies.length, g.enemies.length); assert.equal(N.deserialize("x"), null);
 });
+
+const En = (g: N.Game, o: Partial<N.Enemy> & { kind: N.EnemyKind }): N.Enemy => ({ id: 800 + g.enemies.length, x: 200, y: 100, vx: 0, vy: 0, hp: 1, max: 1, t: 0, fireT: 99, a: 0, b: 100, wave: 0, enter: 0, hitT: 0, dead: false, ...o });
+
+test("צייד עוקב אחרי השחקן, ננעל ואז צולל ישר למטה", () => {
+  const g = N.newGame(); g.stage = 2; g.waveT = 99; g.player.x = 300;
+  g.enemies = [En(g, { kind: "seeker", x: 100, y: 100, vy: 120, b: 100, hp: 2, max: 2 })];
+  const ev = run(g, 2.2); const e = g.enemies[0];
+  assert.ok(ev.includes("lock")); assert.equal(e.a, 1); assert.ok(e.x > 220, `x=${e.x}`); assert.ok(e.vy > 300);
+});
+
+test("מוקש שמתפוצץ מפזר 8 כדורים לכל הכיוונים", () => {
+  const g = N.newGame(); g.waveT = 99; g.enemies = [En(g, { kind: "mine", x: N.W / 2, y: 300, hp: 1 })];
+  N.setFiring(g, true); run(g, 0.6);
+  assert.ok(g.ebullets.length >= 8); assert.ok(g.ebullets.some((b) => b.vy < 0) && g.ebullets.some((b) => b.vy > 0));
+});
+
+test("שלב בלי פגיעה מזכה בבונוס; פגיעה מבטלת אותו", () => {
+  const g = N.newGame(); g.wave = g.waves; g.enemies = []; const s0 = g.score;
+  const ev = run(g, 0.1); assert.ok(ev.includes("flawless")); assert.equal(g.score - s0, 1000);
+  const h = N.newGame(); h.player.invuln = 0; h.waveT = 99; h.enemies = []; h.ebullets = [{ x: h.player.x, y: N.PLAYER_Y, vx: 0, vy: 0, r: 5 }];
+  run(h, 0.05); assert.equal(h.flawless, false);
+});
+
+test("הבוס משתולל מתחת ל-40% חיים", () => {
+  const g = N.newGame(); g.stage = 3; g.wave = g.waves; g.waveT = 99;
+  g.enemies = [En(g, { kind: "boss", x: 200, y: 130, hp: 100, max: 100, t: 5 })];
+  g.enemies[0].hp = 39; const ev = run(g, 0.05); assert.ok(ev.includes("rage")); assert.ok(g.rage);
+});
