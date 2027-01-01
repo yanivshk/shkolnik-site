@@ -2,12 +2,13 @@
 
 import { RaceFrame, type RaceAdapter } from "@/components/race-frame";
 import {
-  H, HALF, LAPS, TRACKS, W, curveAhead, deserialize, dirAt, newGame, player, serialize, step, trackOf, type Car, type Game, type Track,
+  H, HALF, LAPS, TRACKS, W, curveAhead, deserialize, dirAt, newGame, nextCorner, player, serialize, step, trackOf, type Car, type Game, type Track,
 } from "@/lib/circuit-game";
 
 /**
- * "אליפות המסלול" — מסך המשחק: מצלמה שעוקבת ומסתובבת עם המכונית (תמיד נוסעים "למעלה"),
- * מסלול עם שוליים אדום-לבן, אזורי חול, ערימות צמיגים בסיבובים, יציע, עצים עם צללים, סימני צמיגים ואבק.
+ * "אליפות המסלול" — מסך המשחק: מצלמה שעוקבת ומסתובבת עם המסלול (תמיד נוסעים "למעלה"),
+ * מסלול ריאליסטי: קווי שוליים לבנים, אבני שפה אדום-לבן רק בסיבובים, מלכודות חצץ בצד החיצוני, שלטי בלימה 100/200/300,
+ * בניין פיטים ויציע על הישורה הראשית, ערימות צמיגים, עצים עם צללים, סימני צמיגים ואבק; חיווי "בלמו!" לפני סיבוב.
  * 4 נופים: עמק ירוק, חוף זהב, פסגות, אורות העיר (לילה).
  */
 
@@ -90,6 +91,15 @@ function strokePath(x: CanvasRenderingContext2D, tr: Track, width: number, color
   x.beginPath(); tr.path.forEach((p, i) => (i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y))); x.closePath(); x.stroke(); x.setLineDash([]);
 }
 
+/** קו לאורך טווח נקודות במסלול, בהיסט צידי lat */
+function strokeRange(x: CanvasRenderingContext2D, tr: Track, i0: number, i1: number, lat: number, width: number, color: string | CanvasPattern, dash?: number[]) {
+  const n = tr.n, len = ((i1 - i0) % n + n) % n;
+  x.lineWidth = width; x.strokeStyle = color; x.setLineDash(dash ?? []); x.lineJoin = "round"; x.lineCap = "butt";
+  x.beginPath();
+  for (let k = 0; k <= len; k++) { const i = (i0 + k) % n, p = tr.path[i], a = tr.dir[i], px = p.x - Math.sin(a) * lat, py = p.y + Math.cos(a) * lat; if (k) x.lineTo(px, py); else x.moveTo(px, py); }
+  x.stroke(); x.setLineDash([]);
+}
+
 function drawCar(x: CanvasRenderingContext2D, c: Car, night: boolean) {
   x.save(); x.translate(c.x, c.y); x.rotate(c.ang + Math.PI / 2 + c.slip);
   const w = 24, h = 44;
@@ -109,25 +119,51 @@ function drawCar(x: CanvasRenderingContext2D, c: Car, night: boolean) {
   x.restore();
 }
 
+let camA: number | null = null, camRace = -1;
 function render(x: CanvasRenderingContext2D, g: Game, now: number) {
   const tr = trackOf(g.race), th = THEMES[TRACKS[g.race % TRACKS.length].theme], deco = decoOf(g.race, tr), me = player(g);
   // רקע: דשא עם פסי כיסוח (בעולם — מסתובבים עם המצלמה)
   x.fillStyle = th.grass[0]; x.fillRect(0, 0, W, H);
   x.save();
-  x.translate(W / 2, H * 0.66); x.scale(1.12, 1.12); x.rotate(-me.ang - Math.PI / 2); x.translate(-me.x, -me.y);
+  // המצלמה מסתובבת עם כיוון המסלול (מוחלק) — לא עם כל תנודה של המכונית
+  const target = dirAt(tr, me.idx + 4);
+  if (camA === null || camRace !== g.race || Math.abs(target - camA) > 2.5 && Math.abs(Math.abs(target - camA) - Math.PI * 2) > 2.5) { camA = target; camRace = g.race; }
+  let dA = target - camA; while (dA > Math.PI) dA -= 2 * Math.PI; while (dA < -Math.PI) dA += 2 * Math.PI;
+  camA += dA * 0.12;
+  x.translate(W / 2, H * 0.66); x.scale(1.12, 1.12); x.rotate(-camA - Math.PI / 2); x.translate(-me.x, -me.y);
   const R = 620;
   x.fillStyle = th.grass[1];
   for (let gx = Math.floor((me.x - R) / 100) * 100; gx < me.x + R; gx += 100) x.fillRect(gx, me.y - R, 50, R * 2);
-  // חול (עם מרקם חצץ), שוליים, אספלט
-  strokePath(x, tr, HALF * 2 + 64, th.sand);
-  const pat = th.night ? null : gravel(x, th.sand); if (pat) { x.lineWidth = HALF * 2 + 64; x.strokeStyle = pat; x.lineJoin = "round"; x.beginPath(); tr.path.forEach((p, i) => (i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y))); x.closePath(); x.stroke(); }
-  strokePath(x, tr, HALF * 2 + 22, th.curb[0]);
-  strokePath(x, tr, HALF * 2 + 22, th.curb[1], [16, 16]);
-  strokePath(x, tr, HALF * 2, th.asphalt);
-  strokePath(x, tr, HALF * 2 - 14, shade(th.asphalt, 0.07)); // קצוות כהים יותר (צל עדין ליד השוליים)
+  // שולי דשא כהים, מלכודות חצץ בצד החיצוני של כל סיבוב, אבני שפה רק בסיבובים, קו שוליים לבן, אספלט
+  strokePath(x, tr, HALF * 2 + 30, shade(th.grass[0], -0.06));
+  const pat = th.night ? null : gravel(x, th.sand);
+  for (const c of tr.corners) {
+    const a0 = (c.i0 - 14 + tr.n) % tr.n, a1 = (c.i1 + 22) % tr.n, out = -c.dir * (HALF + 44);
+    strokeRange(x, tr, a0, a1, out, 76, th.sand);
+    if (pat) strokeRange(x, tr, a0, a1, out, 76, pat);
+  }
+  x.lineCap = "butt";
+  for (const c of tr.corners) {
+    const a0 = (c.i0 - 4 + tr.n) % tr.n, a1 = (c.i1 + 6) % tr.n;
+    for (const side of [-1, 1]) { strokeRange(x, tr, a0, a1, side * (HALF + 6), 12, th.curb[0]); strokeRange(x, tr, a0, a1, side * (HALF + 6), 12, th.curb[1], [12, 12]); }
+  }
+  strokePath(x, tr, HALF * 2 + 2, "#f1f5f9");
+  strokePath(x, tr, HALF * 2 - 6, th.asphalt);
+  strokePath(x, tr, HALF * 2 - 20, shade(th.asphalt, 0.05)); // קצוות כהים יותר (צל עדין ליד השוליים)
   strokePath(x, tr, HALF * 0.9, shade(th.asphalt, -0.08)); // קו מירוץ כהה ושחוק
   const grain = asphaltGrain(x); if (grain) { x.lineWidth = HALF * 2; x.strokeStyle = grain; x.lineJoin = "round"; x.beginPath(); tr.path.forEach((p, i) => (i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y))); x.closePath(); x.stroke(); }
-  strokePath(x, tr, 2, "rgba(255,255,255,.45)", [14, 22]);
+  // שלטי בלימה 300/200/100 לפני סיבובים חדים, בצד החיצוני
+  for (const c of tr.corners) {
+    if (!c.sharp) continue;
+    for (const [d, label] of [[37, "300"], [25, "200"], [12, "100"]] as const) {
+      const i = (c.i0 - d + tr.n) % tr.n, p = tr.path[i], a = tr.dir[i], off = -c.dir * (HALF + 30);
+      x.save(); x.translate(p.x - Math.sin(a) * off, p.y + Math.cos(a) * off); x.rotate(a + Math.PI / 2);
+      x.fillStyle = "rgba(15,23,42,.25)"; x.fillRect(-11, -6, 24, 14);
+      x.fillStyle = "#f8fafc"; x.fillRect(-12, -8, 24, 14); x.strokeStyle = "#1e293b"; x.lineWidth = 1; x.strokeRect(-12, -8, 24, 14);
+      x.fillStyle = "#0f172a"; x.font = "900 9px Heebo, system-ui, sans-serif"; x.textAlign = "center"; x.fillText(label, 0, 2.5);
+      x.restore();
+    }
+  }
   // קו זינוק משובץ
   const s0 = tr.path[0], a0 = dirAt(tr, 0);
   x.save(); x.translate(s0.x, s0.y); x.rotate(a0);
@@ -138,6 +174,14 @@ function render(x: CanvasRenderingContext2D, g: Game, now: number) {
   x.fillStyle = "rgba(15,23,42,.25)"; x.fillRect(-90 + 6, -24 + 8, 180, 48);
   x.fillStyle = "#cbd5e1"; x.fillRect(-90, -24, 180, 48); x.fillStyle = "#1d4aa8"; x.fillRect(-90, -24, 180, 10);
   for (let i = 0; i < 60; i++) { x.fillStyle = ["#ef4444", "#f59e0b", "#10b981", "#0ea5e9", "#f8fafc", "#ffd23f"][i % 6]; x.beginPath(); x.arc(-84 + (i % 20) * 8.6, -6 + Math.floor(i / 20) * 9 + Math.sin(now * 6 + i) * 0.8, 2.4, 0, Math.PI * 2); x.fill(); }
+  x.restore();
+  // בניין פיטים וקיר הפיטים (בצד השני של הישורה הראשית)
+  x.save(); x.translate(s0.x + Math.sin(a0) * (HALF + 78), s0.y - Math.cos(a0) * (HALF + 78)); x.rotate(a0);
+  x.fillStyle = "#94a3b8"; x.fillRect(-170, 30, 340, 6); // קיר הפיטים
+  x.fillStyle = shade(th.asphalt, 0.1); x.fillRect(-170, -4, 340, 34); // נתיב הפיטים
+  x.fillStyle = "rgba(15,23,42,.25)"; x.fillRect(-164, -42, 340, 40);
+  x.fillStyle = "#e2e8f0"; x.fillRect(-170, -48, 340, 42); x.fillStyle = "#334155"; x.fillRect(-170, -48, 340, 6);
+  for (let i = 0; i < 10; i++) { x.fillStyle = ["#ef4444", "#1d4aa8", "#f59e0b", "#10b981", "#64748b"][i % 5]; x.fillRect(-164 + i * 33.6, -16, 26, 10); }
   x.restore();
   // סימני צמיגים
   x.fillStyle = th.night ? "rgba(0,0,0,.35)" : "rgba(30,30,30,.2)";
@@ -172,7 +216,7 @@ function render(x: CanvasRenderingContext2D, g: Game, now: number) {
   }
   // אבק מאחורי מכוניות שמחליקות או בדשא
   for (const c of g.cars) {
-    if ((Math.abs(c.slip) > 0.16 && c.speed > 120) || (c.off > HALF + 4 && c.speed > 60)) {
+    if ((Math.abs(c.slip) > 0.12 && c.speed > 110) || (c.off > HALF + 4 && c.speed > 60)) {
       x.fillStyle = c.off > HALF + 4 ? "rgba(214,196,150,.45)" : "rgba(255,255,255,.35)";
       for (let i = 0; i < 3; i++) { const k = hash(now * 60 + i + c.id * 7); x.beginPath(); x.arc(c.x - Math.cos(c.ang) * 18 + (k - 0.5) * 12, c.y - Math.sin(c.ang) * 18 + (hash(k) - 0.5) * 12, 3 + k * 4, 0, Math.PI * 2); x.fill(); }
     }
@@ -203,6 +247,17 @@ function render(x: CanvasRenderingContext2D, g: Game, now: number) {
   strokePath(x, tr, 6 / sc, "rgba(255,255,255,.85)");
   for (const c of [...g.cars].reverse()) { x.fillStyle = c.color; x.beginPath(); x.arc(c.x, c.y, (c.ai ? 3.6 : 5.6) / sc, 0, Math.PI * 2); x.fill(); x.strokeStyle = "#fff"; x.lineWidth = (c.ai ? 1 : 1.8) / sc; x.stroke(); }
   x.restore();
+  // הסיבוב הבא: כיוון, מהירות מומלצת, ו"בלמו!" כשצריך להרים את האצבע
+  const nc = g.state === "race" ? nextCorner(g) : null;
+  if (nc && nc.dist < 520 && (nc.sharp || nc.brake)) {
+    const cx = W / 2, cy = 66, col = nc.brake ? "#ef4444" : "#f59e0b";
+    x.fillStyle = nc.brake ? "rgba(127,29,29,.82)" : "rgba(11,26,63,.72)"; x.beginPath(); x.roundRect(cx - 74, cy - 14, 148, 30, 12); x.fill();
+    x.strokeStyle = col; x.lineWidth = 2; x.stroke();
+    // חץ הסיבוב
+    x.save(); x.translate(cx - 54, cy + 1); x.scale(nc.dir, 1); x.strokeStyle = "#fff"; x.lineWidth = 2.6; x.lineCap = "round"; x.lineJoin = "round";
+    x.beginPath(); x.moveTo(-5, 8); x.lineTo(-5, -1); x.quadraticCurveTo(-5, -6, 1, -6); x.lineTo(7, -6); x.moveTo(3, -10); x.lineTo(7, -6); x.lineTo(3, -2); x.stroke(); x.restore();
+    txt(x, nc.brake ? "בלמו!" : `סיבוב ${Math.round(nc.vc * 1.15)}`, cx + 12, cy + 7, 15, nc.brake ? "#fff" : "#fde68a");
+  }
   // ספירה לאחור — רמזור
   if (g.state === "count") {
     const n = Math.ceil(3 - g.stateT);
@@ -226,27 +281,25 @@ function pill(x: CanvasRenderingContext2D, px: number, py: number, w: number, h:
 function txt(x: CanvasRenderingContext2D, s: string, cx: number, cy: number, size: number, color = "#fff") { x.textAlign = "center"; x.font = `900 ${size}px Heebo, system-ui, sans-serif`; x.fillStyle = color; x.fillText(s, cx, cy); }
 function big(x: CanvasRenderingContext2D, s: string, cy: number, size: number, color = "#ffd23f") { x.textAlign = "center"; x.font = `900 ${size}px Heebo, system-ui, sans-serif`; x.lineWidth = 5; x.strokeStyle = "rgba(11,26,63,.55)"; x.strokeText(s, W / 2, cy); x.fillStyle = color; x.fillText(s, W / 2, cy); }
 
-// היגוי כמו ג'ויסטיק: המרחק של האצבע מנקודת המגע קובע כמה חזק פונים
-let steerOff = 0;
+// היגוי: המכונית עוקבת אחרי המסלול בעצמה; גרירה ימינה/שמאלה מזיזה אותה על רוחב המסלול (1:1 עם האצבע)
 const keys = { l: false, r: false, up: false };
 const applyKeys = (g: Game) => { g.input.steer = (keys.r ? 1 : 0) - (keys.l ? 1 : 0); g.input.throttle = keys.up || keys.l || keys.r; };
 
 const adapter: RaceAdapter<Game> = {
-  id: "circuit", title: "אליפות המסלול", W, H, padLabel: "משטח נהיגה — אצבע על המסך = גז, גרירה ימינה ושמאלה = היגוי",
-  intro: "3 הקפות מול 3 מתחרים. סיימו בין שלושת הראשונים כדי לעבור למסלול הבא באליפות. אצבע על המסך = גז, גרירה ימינה ושמאלה = היגוי, והרמת האצבע מאטה לפני סיבוב חד.",
+  id: "circuit", title: "אליפות המסלול", W, H, padLabel: "משטח נהיגה — אצבע על המסך = גז, גרירה = מיקום על המסלול, הרמת האצבע = בלימה",
+  intro: "3 הקפות מול 3 מתחרים. המכונית עוקבת אחרי המסלול בעצמה: אצבע על המסך = גז, גרירה ימינה ושמאלה = מיקום על המסלול, והרמת האצבע = בלימה. כשמופיע \"בלמו!\" — הרימו את האצבע רגע, אחרת המכונית תחליק החוצה לחצץ. הקו הפנימי בסיבוב קצר יותר. סיימו בין שלושת הראשונים כדי לעבור למסלול הבא.",
   newGame, step: (g, dt) => step(g, dt), render, serialize, deserialize,
   isOver: (g) => g.state === "over",
   hud: (g) => ({ score: g.score, level: String(g.race + 1), levelLabel: "מירוץ" }),
   sound: (s, e, g) => {
     if (e === "count") s.count(); else if (e === "go") s.go(); else if (e === "lap") s.lap(); else if (e === "final-lap") s.finalLap();
     else if (e === "finish") s.finish(g.result?.pos ?? 4); else if (e === "bump") s.bump(); else if (e === "offroad") s.offroad();
-    else if (e === "overtake") s.overtake(); else if (e === "best-lap") s.ready(); else if (e === "over") s.over();
+    else if (e === "overtake") s.overtake(); else if (e === "best-lap") s.ready(); else if (e === "over") s.over(); else if (e === "slide") s.offroad();
   },
-  engine: (g) => ({ k: Math.min(1, player(g).speed / 250), on: g.state !== "over" }),
-  padDown: (g) => { steerOff = 0; g.input.throttle = true; g.input.steer = 0; },
-  // היגוי הדרגתי: תזוזה קטנה = פנייה עדינה (עקומה), ורק גרירה גדולה פונה חזק
-  padMove: (g, dx) => { steerOff = Math.max(-120, Math.min(120, steerOff + dx)); const k = Math.min(1, Math.abs(steerOff) / 120); g.input.steer = Math.sign(steerOff) * k ** 1.5; },
-  padUp: (g) => { steerOff = 0; g.input.throttle = false; g.input.steer = 0; },
+  engine: (g) => ({ k: Math.min(1, player(g).speed / 300), on: g.state !== "over" }),
+  padDown: (g) => { g.input.throttle = true; },
+  padMove: (g, dx) => { if (g.state !== "race") return; const me = player(g); me.target = Math.max(-(HALF + 40), Math.min(HALF + 40, me.target + dx * 0.95)); },
+  padUp: (g) => { g.input.throttle = false; },
   keyDown: (g, k) => { if (k === "ArrowLeft") keys.l = true; else if (k === "ArrowRight") keys.r = true; else if (k === "ArrowUp" || k === " ") keys.up = true; applyKeys(g); return true; },
   keyUp: (g, k) => { if (k === "ArrowLeft") keys.l = false; else if (k === "ArrowRight") keys.r = false; else if (k === "ArrowUp" || k === " ") keys.up = false; applyKeys(g); },
 };

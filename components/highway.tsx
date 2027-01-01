@@ -59,6 +59,7 @@ function drawCar(x: CanvasRenderingContext2D, cx: number, cy: number, color: str
     x.fillStyle = shade(color, 0.05); x.beginPath(); x.roundRect(-w / 2 + 4.5, -h / 2 + 22, w - 9, 16, 4); x.fill();
     x.fillStyle = "#1e3a5f"; x.beginPath(); x.roundRect(-w / 2 + 5, h / 2 - 15, w - 10, 7, 3); x.fill();
     if (opts.player) { x.fillStyle = "rgba(255,255,255,.9)"; x.fillRect(-4, -h / 2 + 1, 2.5, h - 2); x.fillRect(1.5, -h / 2 + 1, 2.5, h - 2); }
+    if (kind === 3) { x.fillStyle = "#111827"; x.fillRect(-3, -h / 2 + 1, 6, h - 2); x.fillStyle = "#fde047"; x.fillRect(-1, -h / 2 + 1, 2, h - 2); x.fillStyle = "#111827"; x.fillRect(-w / 2 - 1, h / 2 - 4, w + 2, 3); } // רכב ספורט: פס מרוץ וכנף
     // ברק על המכסה והגג
     x.fillStyle = "rgba(255,255,255,.22)"; x.beginPath(); x.roundRect(-w / 2 + 3, -h / 2 + 2, 5, h - 4, 3); x.fill();
     x.fillStyle = "rgba(255,255,255,.35)"; x.beginPath(); x.roundRect(-w / 2 + 6, -h / 2 + 24, 3, 11, 2); x.fill();
@@ -242,6 +243,13 @@ function render(x: CanvasRenderingContext2D, g: Game, now: number) {
       x.fillStyle = gr; x.beginPath(); x.roundRect(-9, -11, 18, 21, 5); x.fill();
       x.fillStyle = "#f0f9ff"; x.beginPath(); x.moveTo(1.5, -7); x.lineTo(-4, 1); x.lineTo(0, 1); x.lineTo(-1.5, 7); x.lineTo(4, -1); x.lineTo(0, -1); x.closePath(); x.fill();
       x.restore();
+    } else if (k.type === "oil") {
+      // כתם שמן: כהה, מבריק, עם ברק בצבעי קשת
+      x.save(); x.translate(k.x, k.y);
+      x.fillStyle = "rgba(10,10,14,.82)"; x.beginPath(); x.ellipse(0, 0, 21, 14, 0.3, 0, Math.PI * 2); x.ellipse(12, 6, 10, 7, 0, 0, Math.PI * 2); x.ellipse(-13, -5, 8, 6, 0, 0, Math.PI * 2); x.fill();
+      const sh = x.createLinearGradient(-14, -8, 14, 8); sh.addColorStop(0, "rgba(168,85,247,.45)"); sh.addColorStop(0.5, "rgba(56,189,248,.4)"); sh.addColorStop(1, "rgba(250,204,21,.35)");
+      x.fillStyle = sh; x.beginPath(); x.ellipse(-3, -3, 11, 5, 0.3, 0, Math.PI * 2); x.fill();
+      x.restore();
     } else {
       x.save(); x.translate(k.x, k.y + Math.sin(now * 5) * 2); x.scale(1 + Math.sin(now * 8) * 0.06, 1 + Math.sin(now * 8) * 0.06);
       x.fillStyle = "#f43f5e"; x.beginPath(); x.moveTo(0, 8); x.bezierCurveTo(-14, -2, -8, -14, 0, -6); x.bezierCurveTo(8, -14, 14, -2, 0, 8); x.fill();
@@ -250,7 +258,7 @@ function render(x: CanvasRenderingContext2D, g: Game, now: number) {
     }
   }
   // תנועה
-  for (const c of g.cars) drawCar(x, c.x, c.y, CAR_COLORS[c.color % CAR_COLORS.length], c.kind, { night, blink: c.blink, now, tilt: (c.x - (RL + LW * (c.lane + 0.5))) * -0.004 });
+  for (const c of g.cars) drawCar(x, c.x, c.y, c.kind === 3 ? "#e11d48" : CAR_COLORS[c.color % CAR_COLORS.length], c.kind, { night, blink: c.blink, now, tilt: (c.x - (RL + LW * (c.lane + 0.5))) * -0.004 });
   // השחקן
   const blink = g.invuln > 0 && Math.floor(now * 12) % 2 === 0;
   if (g.state !== "over" && !blink) {
@@ -259,6 +267,15 @@ function render(x: CanvasRenderingContext2D, g: Game, now: number) {
       x.save(); x.shadowColor = "#ff3b3b"; x.shadowBlur = 12; x.fillStyle = "#ff4d4d";
       x.fillRect(g.player.x - CAR_W / 2 + 3, PLAYER_Y + CAR_H / 2 - 3, 7, 3.5); x.fillRect(g.player.x + CAR_W / 2 - 10, PLAYER_Y + CAR_H / 2 - 3, 7, 3.5); x.restore();
     }
+  }
+  // אזהרה: רכב ספורט מגיע מאחור בנתיב הזה
+  if (g.warn && Math.floor(now * 8) % 2 === 0) {
+    const wx = RL + LW * (g.warn.lane + 0.5), wy = H - 58;
+    x.save(); x.translate(wx, wy);
+    x.fillStyle = "rgba(225,29,72,.9)"; x.beginPath(); x.moveTo(0, -20); x.lineTo(19, 13); x.lineTo(-19, 13); x.closePath(); x.fill();
+    x.strokeStyle = "#fff"; x.lineWidth = 2; x.stroke();
+    x.fillStyle = "#fff"; x.font = "900 17px Heebo, system-ui, sans-serif"; x.textAlign = "center"; x.fillText("!", 0, 9);
+    x.restore();
   }
   if (night) { // לילה: האפלה עדינה מחוץ לכביש
     const v = x.createRadialGradient(W / 2, PLAYER_Y - 60, 80, W / 2, PLAYER_Y - 60, 420);
@@ -314,14 +331,14 @@ const Heart = <svg viewBox="0 0 24 24" className="h-[15px] w-[15px]" aria-hidden
 
 const adapter: RaceAdapter<Game> = {
   id: "highway", title: "כביש מהיר", W, H, padLabel: "משטח נהיגה — גררו ימינה ושמאלה; גרירה למטה מאטה; הקשה קצרה מפעילה ניטרו",
-  intro: "עקפו מכוניות, אספו מטבעות ומלאו את הניטרו. עקיפה צמודה נותנת קומבו. כל 2 ק\"מ — אזור חדש. גררו אצבע ימינה ושמאלה בחצי התחתון של המסך, גרירה למטה מאטה עד עצירה, והקשה קצרה מפעילה ניטרו.",
+  intro: "עקפו מכוניות, אספו מטבעות ומלאו את הניטרו. עקיפה צמודה נותנת קומבו. כל 2 ק\"מ — אזור חדש, מהיר וצפוף יותר. היזהרו מכתמי שמן שמחליקים, וכשמופיע משולש אדום — רכב ספורט מגיע מאחור בנתיב שלכם: זוזו! גררו אצבע ימינה ושמאלה בחצי התחתון של המסך, גרירה למטה מאטה עד עצירה, והקשה קצרה מפעילה ניטרו.",
   newGame, step: (g, dt) => step(g, dt), render, serialize, deserialize,
   isOver: (g) => g.state === "over",
   hud: (g) => ({ score: g.score, level: (g.dist / 1000).toFixed(1), levelLabel: 'ק"מ', lives: g.lives }),
   lifeIcon: Heart,
   sound: (s, e, g) => {
     if (e === "coin") s.coin(); else if (e === "near") s.near(g.combo); else if (e === "crash") { if (g.boost > 0) s.bump(); else s.crash(); }
-    else if (e === "nitro") s.nitro(); else if (e === "nitro-ready") s.ready(); else if (e === "zone") s.zone(); else if (e === "heart") s.heart(); else if (e === "over") s.over();
+    else if (e === "nitro") s.nitro(); else if (e === "nitro-ready") s.ready(); else if (e === "zone") s.zone(); else if (e === "heart") s.heart(); else if (e === "over") s.over(); else if (e === "warn") s.warn(); else if (e === "skid") s.offroad();
   },
   engine: (g) => ({ k: Math.min(1, g.speed / 560), on: g.state !== "over", boost: g.boost > 0 }),
   padDown: (g) => { g.brake = 0; },
