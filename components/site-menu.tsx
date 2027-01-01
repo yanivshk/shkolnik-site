@@ -27,6 +27,8 @@ export const MENU = [
   { href: "/highway", label: "כביש מהיר" },
   { href: "/circuit", label: "אליפות המסלול" },
   { href: "/gold-cave", label: "מערת הזהב" },
+  { href: "/neon-storm", label: "סערת ניאון" },
+  { href: "/vortex", label: "מערבולת" },
   { href: "/ai-tools", label: "כלי AI" },
   { href: "/support-tools", label: "כלי תמיכה" },
   { href: "/articles", label: "מאמרים" },
@@ -56,6 +58,8 @@ const ICON: Record<string, string> = {
   "/highway": "M8 21l2.5-18M16 21l-2.5-18M12 5v2.5M12 11v2.5M12 17v2.5",
   "/circuit": "M5 21V4M5 4h13l-2.5 4 2.5 4H5M9 4v8M13 4v8M5 8h13",
   "/gold-cave": "M3 20h18M5 20l4-11 3 5 2-3 5 9M9 9V5M7 7h4M15.5 6.5a1.5 1.5 0 1 0 0-.01",
+  "/neon-storm": "M12 3l3 7 6 5-6-1-1 4h-4l-1-4-6 1 6-5zM12 20v1.5M9 19l-1 2M15 19l1 2",
+  "/vortex": "M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12m-5 0a5 5 0 1 0 10 0a5 5 0 1 0-10 0M12 12m-1.5 0a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M12 3v4M21 12h-4",
   "/salary-calculator": "M5 3h14v18H5zM8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M8 18h6",
   "/savings-calculator": "M12 3v2M7 8.5C7 6.6 9.2 5 12 5s5 1.6 5 3.5M5 12a7 5 0 0 0 14 0 7 5 0 0 0-14 0zM5 12v4c0 2.8 3.1 5 7 5s7-2.2 7-5v-4",
   "/loan-calculator": "M3 21h18M4 10h16M12 3l8 5H4zM6 10v8M10 10v8M14 10v8M18 10v8",
@@ -79,7 +83,7 @@ const TINT: Record<string, Tint> = {
 const HINT: Record<string, string> = {
   "/rain": "מכ״ם ותחזית", "/sea": "גלים ורוח", "/hebrew-calendar": "חגים ופרשה", "/sports-tables": "ליגות ותוצאות",
   "/funds": "תשואות", "/kupot-gemel": "כל הסוגים", "/pension": "דירוג", "/shopping": "איפה הכי זול",
-  "/ai-tools": "כלים חינמיים", "/maze-munch": "משחק מבוך", "/salary-calculator": "מדרגות 2026", "/savings-calculator": "ריבית דריבית", "/loan-calculator": "שפיצר וקרן שווה", "/space-invasion": "משחק יריות", "/galgal": "להקות צוללות", "/highway": "עקיפות וניטרו", "/circuit": "3 הקפות מול 3 מתחרים", "/gold-cave": "משחק הרפתקאות", "https://calendar.2net.co.il/": "באתר 2net", "/support-tools": "השתלטות מרחוק", "/articles": "פרופילים וכתבות",
+  "/ai-tools": "כלים חינמיים", "/maze-munch": "משחק מבוך", "/salary-calculator": "מדרגות 2026", "/savings-calculator": "ריבית דריבית", "/loan-calculator": "שפיצר וקרן שווה", "/space-invasion": "משחק יריות", "/galgal": "להקות צוללות", "/highway": "עקיפות וניטרו", "/circuit": "3 הקפות מול 3 מתחרים", "/gold-cave": "משחק הרפתקאות", "/neon-storm": "יריות מעל עיר ניאון", "/vortex": "יריות במנהרה הולוגרפית", "https://calendar.2net.co.il/": "באתר 2net", "/support-tools": "השתלטות מרחוק", "/articles": "פרופילים וכתבות",
 };
 
 /** השהיות כניסה לקבוצות (לא אחידות — מתקצרות, כמו בתנועה טבעית); סך הכול פחות מ-200ms */
@@ -92,7 +96,7 @@ const GROUPS: { title: string; tint: string; items: { href: string; tint?: strin
   { title: "ספורט", tint: "sport", items: [{ href: "/sports-tables" }] },
   { title: "כסף וחיסכון", tint: "money", items: [{ href: "/funds" }, { href: "/kupot-gemel" }, { href: "/pension" }, { href: "/shopping", tint: "shop" }] },
   { title: "מחשבונים", tint: "calc", items: [{ href: "/salary-calculator" }, { href: "/savings-calculator" }, { href: "/loan-calculator" }] },
-  { title: "משחקים", tint: "games", items: [{ href: "/maze-munch" }, { href: "/space-invasion" }, { href: "/galgal" }, { href: "/highway" }, { href: "/circuit" }, { href: "/gold-cave" }] },
+  { title: "משחקים", tint: "games", items: [{ href: "/maze-munch" }, { href: "/space-invasion" }, { href: "/galgal" }, { href: "/highway" }, { href: "/circuit" }, { href: "/gold-cave" }, { href: "/neon-storm" }, { href: "/vortex" }] },
   { title: "כלים", tint: "tools", items: [{ href: "/ai-tools" }, { href: "/support-tools" }] },
   { title: "משפחת שקולניק", tint: "family", items: [{ href: "/articles" }, { href: "/yaniv-shkolnik" }, { href: "/tomer-shkolnik" }, { href: "/guy-shkolnik" }, { href: "/noa-shkolnik" }] },
 ];

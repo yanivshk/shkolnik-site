@@ -81,5 +81,15 @@ export class RaceSound {
   }
   over() { this.tune([[67, 2], [64, 2], [62, 2], [55, 4]], 0.13, 0.055); }
   start() { this.tune([[72, 1], [76, 1], [79, 1], [84, 1], [79, 1], [84, 3]], 0.09, 0.055); }
+  /* ---- משחקי יריות ---- */
+  private lastPew = 0;
+  /** ירייה קצרה ורכה (מוגבלת בקצב — לא מציפה) */
+  pew(pitch = 1) { const t = this.ctx?.currentTime ?? 0; if (t - this.lastPew < 0.07) return; this.lastPew = t; this.tone(1400 * pitch, 0.06, 0.012, 700 * pitch, 0, "triangle"); }
+  boom(big = false) { this.noise(big ? 0.9 : 0.28, big ? 0.24 : 0.1, big ? 900 : 1500); this.tone(big ? 110 : 220, big ? 0.7 : 0.2, big ? 0.08 : 0.035, big ? 35 : 80); }
+  power() { this.tune([[79, 1], [83, 1], [86, 1], [91, 2]], 0.045, 0.05); }
+  shieldHit() { this.tone(520, 0.25, 0.05, 260, 0, "triangle"); this.noise(0.15, 0.05, 2600); }
+  warn() { for (let i = 0; i < 3; i++) { this.tone(440, 0.18, 0.045, 330, i * 0.32, "square"); } }
+  chain(n: number) { this.tone(880 + Math.min(n, 12) * 60, 0.09, 0.025, undefined, 0, "triangle"); }
+  stage() { this.tune([[72, 1], [76, 1], [79, 1], [84, 1], [88, 2]], 0.07, 0.055); }
   silence() { this.engine(0, false); if (this.ctx?.state === "running") void this.ctx.suspend(); }
 }
