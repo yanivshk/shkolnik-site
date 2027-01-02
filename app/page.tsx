@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { CONTACT_EMAIL, MARKETS_TOP_ORDER, OWNER_FULL_NAME, SITE_URL, WORLD_CLOCKS, quoteLink } from "@/lib/config";
 import { NavArrows } from "@/components/nav-arrows";
 import { getAINews, getFx, getIsraelNews, getMarkets, getSportsNews, getTeslaNews, getTeslaQuote } from "@/lib/data";
@@ -92,6 +93,9 @@ export default async function Home() {
           </div>
           <div className="flex items-center gap-3">
             <span className="hidden text-[12px] text-muted sm:inline">{hebrewDate()}</span>
+            <Link href="/alerts" aria-label="התרעות פיקוד העורף" title="התרעות פיקוד העורף" className="press grid h-8 w-8 place-items-center rounded-full bg-red-600 text-white shadow-[0_4px_12px_-4px_rgba(220,38,38,.8)]">
+              <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M7 18v-6a5 5 0 0 1 10 0v6" /><path d="M5 21h14v-3H5z" /><path d="M12 2v2M4.2 5.2l1.4 1.4M19.8 5.2l-1.4 1.4" /></svg>
+            </Link>
             <Clock />
             <NavArrows size={32} />
             <SiteMenu button={false} />
