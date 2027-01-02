@@ -132,19 +132,20 @@ function StatusCard({ data, now }: { data: Data | null; now: number }) {
         </div>
       </div>
       <div className="mt-3 flex flex-col gap-2">
-        {groupByArea(cities, data.cities).slice(0, 8).map(([area, cs]) => (
+        {groupByArea(cities, data.cities).slice(0, 6).map(([area, cs]) => (
           <div key={area}>
             <p className="text-[12px] font-black text-white/75">{area}</p>
             <div className="mt-1 flex flex-wrap gap-1">
-              {cs.slice(0, 24).map((c) => (
+              {cs.slice(0, 12).map((c) => (
                 <span key={c.name} className="rounded-full bg-white/18 px-2 py-0.5 text-[12.5px] font-bold">
                   {c.name}{c.cd >= 0 && <span className="text-white/70"> · {cdLabel(c.cd)}</span>}
                 </span>
               ))}
-              {cs.length > 24 && <span className="rounded-full bg-white/10 px-2 py-0.5 text-[12.5px] font-bold">ועוד {cs.length - 24}</span>}
+              {cs.length > 12 && <span className="rounded-full bg-white/10 px-2 py-0.5 text-[12.5px] font-bold">ועוד {cs.length - 12}</span>}
             </div>
           </div>
         ))}
+        {groupByArea(cities, data.cities).length > 6 && <p className="text-[12.5px] font-bold text-white/80">ועוד {groupByArea(cities, data.cities).length - 6} אזורים — הרשימה המלאה בהתרעות האחרונות למטה</p>}
       </div>
     </section>
   );
