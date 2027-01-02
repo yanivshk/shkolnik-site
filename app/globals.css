@@ -1,6 +1,4 @@
 @import "tailwindcss";
-/* פרויקט נפרד באותו ריפו — לא נסרק */
-@source not "../shift-manager";
 @import "@fontsource-variable/heebo";
 @import "@fontsource-variable/inter";
 
